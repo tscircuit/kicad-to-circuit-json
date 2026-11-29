@@ -110,12 +110,16 @@ export class CollectSchematicAnnotationsStage extends ConverterStage {
     const sourceNetId = this.getOrCreateSourceNetId(text)
 
     const position = applyToPoint(this.ctx.k2cMatSch, label.at)
+    const height = label.effects?.font?.size?.height ?? 0
+    // KiCad's stroke font specifies cap height. Its SVG plotter uses a 4/3 em.
+    const fontSize = ((height * 4) / 3) * Math.abs(this.ctx.k2cMatSch.a)
     this.ctx.db.schematic_net_label.insert({
       source_net_id: sourceNetId,
       center: position,
       anchor_position: position,
       anchor_side: angleToAnchorSide(label.at.angle),
       text,
+      ...(fontSize > 0 ? { font_size: fontSize } : {}),
       is_movable: false,
     })
 

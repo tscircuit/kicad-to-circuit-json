@@ -81,6 +81,7 @@ export class CollectLibrarySymbolsStage extends ConverterStage {
       source_component_id: sourceComponent.source_component_id,
       center: { x: cjPos.x, y: cjPos.y },
       size: { width: 1, height: 1 },
+      ...(symbol.dnp ? { do_not_place: true } : {}),
       is_box_with_pins: !libSymbol,
       ...(!libSymbol && symbolName ? { symbol_name: symbolName } : {}),
       symbol_display_value: value || undefined,
