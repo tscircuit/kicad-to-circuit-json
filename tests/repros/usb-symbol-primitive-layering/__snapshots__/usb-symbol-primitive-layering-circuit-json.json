@@ -3759,6 +3759,7 @@
     },
     "anchor_side": "right",
     "text": "USB_D_P",
+    "font_size": 0.11288888888888889,
     "is_movable": false
   },
   {
@@ -3775,6 +3776,7 @@
     },
     "anchor_side": "left",
     "text": "USB_D_P",
+    "font_size": 0.11288888888888889,
     "is_movable": false
   },
   {
@@ -3797,6 +3799,7 @@
     },
     "anchor_side": "right",
     "text": "USB_D_N",
+    "font_size": 0.11288888888888889,
     "is_movable": false
   },
   {
@@ -3813,6 +3816,7 @@
     },
     "anchor_side": "left",
     "text": "USB_D_N",
+    "font_size": 0.11288888888888889,
     "is_movable": false
   },
   {
