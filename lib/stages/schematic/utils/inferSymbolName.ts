@@ -11,42 +11,54 @@ export function inferSymbolName({
 }): string | undefined {
   // Map KiCad library IDs to schematic-symbols symbol names
   const lower = libId.toLowerCase()
+  const symbolPart = lower.includes(":")
+    ? (lower.split(":").at(-1) ?? lower)
+    : lower
+  const prefix = reference
+    .trim()
+    .match(/^([A-Z]+)/i)?.[1]
+    ?.toUpperCase()
   const direction = rotationToDirection(rotation)
 
   // Resistors
-  if (
-    lower.includes(":r_") ||
-    (lower.includes(":r") && reference.startsWith("R"))
-  ) {
+  if (symbolPart === "r" || symbolPart.startsWith("r_") || prefix === "R") {
     return `boxresistor_${direction}`
   }
 
   // Capacitors
   if (
-    lower.includes(":c_") ||
-    (lower.includes(":c") && reference.startsWith("C"))
+    symbolPart === "c" ||
+    symbolPart === "cp" ||
+    symbolPart.startsWith("c_") ||
+    symbolPart.startsWith("cp_") ||
+    prefix === "C"
   ) {
-    if (lower.includes("polarized") || lower.includes("_pol")) {
-      return `capacitor_${direction}`
+    if (
+      lower.includes("polarized") ||
+      lower.includes("_pol") ||
+      symbolPart === "cp" ||
+      symbolPart.startsWith("cp_")
+    ) {
+      return `capacitor_polarized_${direction}`
     }
     return `capacitor_${direction}`
   }
 
   // Inductors
-  if (
-    lower.includes(":l_") ||
-    (lower.includes(":l") && reference.startsWith("L"))
-  ) {
+  if (symbolPart === "l" || symbolPart.startsWith("l_") || prefix === "L") {
     return `inductor_${direction}`
   }
 
   // Diodes
   if (
-    lower.includes(":d_") ||
+    symbolPart === "d" ||
+    symbolPart.startsWith("d_") ||
     lower.includes("diode") ||
-    reference.startsWith("D")
+    lower.includes("led") ||
+    prefix === "D" ||
+    prefix === "LED"
   ) {
-    if (lower.includes("led")) {
+    if (lower.includes("led") || prefix === "LED") {
       return `led_${direction}`
     }
     if (lower.includes("schottky")) {
@@ -59,7 +71,7 @@ export function inferSymbolName({
   }
 
   // Transistors
-  if (lower.includes(":q_") || reference.startsWith("Q")) {
+  if (symbolPart === "q" || symbolPart.startsWith("q_") || prefix === "Q") {
     if (lower.includes("npn")) {
       return `npn_bipolar_transistor_${direction}`
     }
