@@ -14,7 +14,7 @@ import {
   emitKicadSymbolGeometry,
   getPinsForSymbolInstance,
 } from "./emitKicadSymbolGeometry"
-import { getSymbolFieldTextPlacement } from "./getSymbolFieldTextPlacement"
+import { getSymbolFieldTextPlacement } from "./utils/getSymbolFieldTextPlacement"
 import { inferSymbolName } from "./utils/inferSymbolName"
 
 /**

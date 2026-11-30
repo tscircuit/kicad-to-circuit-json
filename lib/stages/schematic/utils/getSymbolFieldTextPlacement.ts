@@ -1,7 +1,7 @@
 import type { SchematicText } from "circuit-json"
 import type { SchematicSymbol, SymbolProperty } from "kicadts"
 import { applyToPoint, compose, rotateDEG } from "transformation-matrix"
-import { createSymbolOrientationTransform } from "./emitKicadSymbolGeometry"
+import { createSymbolOrientationTransform } from "../emitKicadSymbolGeometry"
 
 const OPPOSITE_HORIZONTAL_JUSTIFY = {
   left: "right",
@@ -28,13 +28,13 @@ const VERTICAL_FIELD_TEXT_ROTATION = -90
  * text justified on the opposite side, and a box that ends up upside down has
  * top and bottom exchanged.
  */
-export const getSymbolFieldTextPlacement = ({
+export function getSymbolFieldTextPlacement({
   instance,
   property,
 }: {
   instance: SchematicSymbol
   property: SymbolProperty
-}): Pick<SchematicText, "rotation" | "anchor"> => {
+}): Pick<SchematicText, "rotation" | "anchor"> {
   const fieldOrientation = compose(
     createSymbolOrientationTransform(instance),
     rotateDEG(property.at?.angle ?? 0),
