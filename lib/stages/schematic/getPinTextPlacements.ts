@@ -33,7 +33,7 @@ export const getPinTextPlacements = ({
   /** The end of the pin at the symbol */
   pinEnd: Point
   pinNameOffset: number
-  /** From the middle of the pin line to the edge of the text beside it */
+  /** From the middle of the pin line to where text beside it is attached */
   distanceBesidePin: number
   isNameDrawn: boolean
 }): { name: PinTextPlacement; number: PinTextPlacement } => {
