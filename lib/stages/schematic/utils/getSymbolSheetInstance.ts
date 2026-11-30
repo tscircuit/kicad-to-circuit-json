@@ -2,7 +2,7 @@ import type { KicadSch, SchematicSymbol } from "kicadts"
 
 // Since this file format version every symbol lists its own instances. Older
 // files (KiCad 6) list the instances of all symbols at the end of the root
-// schematic, and KiCad reads those instead.
+// schematic, and KiCad reads those first.
 const FIRST_VERSION_WITH_INSTANCES_IN_SYMBOLS = 20221002
 
 // KiCad gives an instance that has no unit the first one.
@@ -16,6 +16,7 @@ function findInstanceOnSheet(
   instancePaths: Array<{ value: string; unit?: number }>,
   sheetPath: string,
 ): SymbolSheetInstance | undefined {
+  // KiCad compares the uuids of a path without regard to case.
   const instancePath = instancePaths.find(
     (candidate) => candidate.value.toLowerCase() === sheetPath.toLowerCase(),
   )
@@ -39,18 +40,26 @@ export function getSymbolRootSheetInstance(
   kicadSch: KicadSch,
   symbol: SchematicSymbol,
 ): SymbolSheetInstance | undefined {
+  const symbolUuid = symbol.uuid
+  const schematicUuid = kicadSch.uuid?.value
+
   // Before a root sheet had a path of its own, a symbol on it had the path
   // /<symbol uuid>.
-  if ((kicadSch.version ?? 0) < FIRST_VERSION_WITH_INSTANCES_IN_SYMBOLS) {
+  if (
+    symbolUuid &&
+    (kicadSch.version ?? 0) < FIRST_VERSION_WITH_INSTANCES_IN_SYMBOLS
+  ) {
     const instanceInRootSchematic = findInstanceOnSheet(
       kicadSch.symbolInstances?.paths ?? [],
-      `/${symbol.uuid}`,
+      `/${symbolUuid}`,
     )
     if (instanceInRootSchematic) return instanceInRootSchematic
   }
 
+  if (!schematicUuid) return undefined
+
   return findInstanceOnSheet(
     symbol.instances?.projects.flatMap((project) => project.paths) ?? [],
-    `/${kicadSch.uuid?.value}`,
+    `/${schematicUuid}`,
   )
 }

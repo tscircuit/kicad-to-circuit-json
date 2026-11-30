@@ -37,6 +37,83 @@ function getSymbolUuid(symbolIndex: number): string {
   return `00000000-0000-4000-8000-${String(symbolIndex).padStart(12, "0")}`
 }
 
+/**
+ * A schematic that places the library symbol test:Gate once per entry of
+ * `placedSymbols`, from left to right. `subSymbols` are the
+ * <unit>_<bodyStyle> endings of the library symbol's sub-symbols,
+ * `instancesInSymbol` is the (instances ...) of a placed symbol and
+ * `instancesInSchematic` the (symbol_instances ...) of the schematic.
+ */
+function createSchematic({
+  subSymbols,
+  placedSymbols,
+  version = 20260101,
+  instancesInSchematic = "",
+}: {
+  subSymbols: string[]
+  placedSymbols: Array<{
+    unit: number
+    reference: string
+    instancesInSymbol: string
+  }>
+  version?: number
+  instancesInSchematic?: string
+}): string {
+  return `(kicad_sch
+  (version ${version})
+  (generator "eeschema")
+  (uuid "${schematicUuid}")
+  (paper "A4")
+  (lib_symbols
+    (symbol "test:Gate"
+      (property "Reference" "U" (at 0 0 0) (effects (font (size 1.27 1.27))))${subSymbols
+        .map(
+          (subSymbol) => `
+      (symbol "Gate_${subSymbol}"
+        (rectangle (start -1.27 1.27) (end 1.27 -1.27)
+          (stroke (width 0) (type default))
+          (fill (type none))
+        )
+      )`,
+        )
+        .join("")}
+    )
+  )${placedSymbols
+    .map(
+      ({ unit, reference, instancesInSymbol }, symbolIndex) => `
+  (symbol
+    (lib_id "test:Gate")
+    (at ${20 + symbolIndex * 10} 20 0)
+    (unit ${unit})
+    (uuid "${getSymbolUuid(symbolIndex)}")
+    (property "Reference" "${reference}" (at ${20 + symbolIndex * 10} 17 0)
+      (effects (font (size 1.27 1.27)))
+    )${instancesInSymbol}
+  )`,
+    )
+    .join("")}${instancesInSchematic}
+)`
+}
+
+/** Imports a schematic and returns its texts from left to right. */
+function importSchematicTexts(
+  schematic: string,
+  project?: { schematic?: UnitNotation },
+): string[] {
+  const converter = new KicadToCircuitJsonConverter()
+  converter.addFile("units.kicad_sch", schematic)
+  if (project) {
+    converter.addFile("units.kicad_pro", JSON.stringify(project))
+  }
+  converter.runUntilFinished()
+
+  return converter
+    .getOutput()
+    .filter((element) => element.type === "schematic_text")
+    .sort((textA, textB) => textA.position.x - textB.position.x)
+    .map((schematicText) => schematicText.text)
+}
+
 /** The (instances ...) of a placed symbol. */
 function createInstancesInSymbol({
   annotation,
@@ -97,16 +174,15 @@ function createInstancesInSchematic({
 
 /**
  * Imports a schematic that places one library symbol once per unit in
- * `placedUnits`, and returns the Reference texts in that order. `subSymbols`
- * are the <unit>_<bodyStyle> endings of the library symbol's sub-symbols and
- * `project` is the content of the project file, if there is one.
+ * `placedUnits`, and returns the Reference texts in that order. `project` is
+ * the content of the project file, if there is one.
  */
 function importReferenceTexts({
   subSymbols,
   placedUnits,
   reference = "U1",
   project,
-  version = 20260101,
+  version,
   annotation = "in the symbol",
 }: {
   subSymbols: string[]
@@ -116,56 +192,27 @@ function importReferenceTexts({
   version?: number
   annotation?: Annotation
 }): string[] {
-  const converter = new KicadToCircuitJsonConverter()
-  converter.addFile(
-    "units.kicad_sch",
-    `(kicad_sch
-  (version ${version})
-  (generator "eeschema")
-  (uuid "${schematicUuid}")
-  (paper "A4")
-  (lib_symbols
-    (symbol "test:Gate"
-      (property "Reference" "U" (at 0 0 0) (effects (font (size 1.27 1.27))))${subSymbols
-        .map(
-          (subSymbol) => `
-      (symbol "Gate_${subSymbol}"
-        (rectangle (start -1.27 1.27) (end 1.27 -1.27)
-          (stroke (width 0) (type default))
-          (fill (type none))
-        )
-      )`,
-        )
-        .join("")}
-    )
-  )${placedUnits
-    .map(
-      (unit, symbolIndex) => `
-  (symbol
-    (lib_id "test:Gate")
-    (at ${20 + symbolIndex * 10} 20 0)
-    (unit ${unit})
-    (uuid "${getSymbolUuid(symbolIndex)}")
-    (property "Reference" "${reference}" (at ${20 + symbolIndex * 10} 17 0)
-      (effects (font (size 1.27 1.27)))
-    )${createInstancesInSymbol({ annotation, reference, unit })}
-  )`,
-    )
-    .join(
-      "",
-    )}${createInstancesInSchematic({ annotation, reference, placedUnits })}
-)`,
+  return importSchematicTexts(
+    createSchematic({
+      subSymbols,
+      placedSymbols: placedUnits.map((unit) => ({
+        unit,
+        reference,
+        instancesInSymbol: createInstancesInSymbol({
+          annotation,
+          reference,
+          unit,
+        }),
+      })),
+      version,
+      instancesInSchematic: createInstancesInSchematic({
+        annotation,
+        reference,
+        placedUnits,
+      }),
+    }),
+    project,
   )
-  if (project) {
-    converter.addFile("units.kicad_pro", JSON.stringify(project))
-  }
-  converter.runUntilFinished()
-
-  return converter
-    .getOutput()
-    .filter((element) => element.type === "schematic_text")
-    .sort((textA, textB) => textA.position.x - textB.position.x)
-    .map((schematicText) => schematicText.text)
 }
 
 const numberedSubSymbols = (unitCount: number): string[] =>
@@ -257,6 +304,12 @@ test("a Reference gets its unit only when the symbol is recorded on the sheet", 
       annotation: "nowhere",
       referenceTexts: ["U1", "U1"],
     },
+    // A file in the old format without that list is read like a new one.
+    {
+      version: kicad6Version,
+      annotation: "in the symbol",
+      referenceTexts: ["U1A", "U1B"],
+    },
     // KiCad stopped reading that list with file format 20221002.
     {
       version: 20221001,
@@ -280,6 +333,75 @@ test("a Reference gets its unit only when the symbol is recorded on the sheet", 
       }),
     })),
   ).toEqual(kicadCases)
+})
+
+test("the unit is read from the instance the way KiCad reads it", () => {
+  const instancesOnTheSheet = (instancePath: string) => `
+    (instances
+      (project "units"
+        ${instancePath}
+      )
+    )`
+
+  // Every symbol has (unit 2) on the symbol itself.
+  const schematic = createSchematic({
+    subSymbols: ["1_1", "2_1"],
+    placedSymbols: [
+      // The uuids of a sheet path are compared without regard to case.
+      {
+        unit: 2,
+        reference: "U1",
+        instancesInSymbol: instancesOnTheSheet(
+          `(path "/${schematicUuid.toUpperCase()}" (reference "U1") (unit 2))`,
+        ),
+      },
+      // An instance without a unit has the first one.
+      {
+        unit: 2,
+        reference: "U2",
+        instancesInSymbol: instancesOnTheSheet(
+          `(path "/${schematicUuid}" (reference "U2"))`,
+        ),
+      },
+      // No unit is drawn for a unit below 1.
+      {
+        unit: 2,
+        reference: "U3",
+        instancesInSymbol: instancesOnTheSheet(
+          `(path "/${schematicUuid}" (reference "U3") (unit 0))`,
+        ),
+      },
+    ],
+  })
+
+  expect(importSchematicTexts(schematic)).toEqual(["U1B", "U2A", "U3"])
+})
+
+test("the list of a KiCad 6 schematic is read before the instances in a symbol", () => {
+  const schematic = createSchematic({
+    subSymbols: ["1_1", "2_1"],
+    version: kicad6Version,
+    placedSymbols: [
+      {
+        unit: 1,
+        reference: "U1",
+        instancesInSymbol: `
+    (instances
+      (project "units"
+        (path "/${schematicUuid}" (reference "U1") (unit 1))
+      )
+    )`,
+      },
+    ],
+    instancesInSchematic: `
+  (symbol_instances
+    (path "/${getSymbolUuid(0)}"
+      (reference "U1") (unit 2) (value "") (footprint "")
+    )
+  )`,
+  })
+
+  expect(importSchematicTexts(schematic)).toEqual(["U1B"])
 })
 
 test("units after the 26th are lettered AA, AB and so on", () => {
