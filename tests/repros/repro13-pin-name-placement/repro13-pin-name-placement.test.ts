@@ -215,7 +215,7 @@ function countPinTextsPlacedUnlikeKicad(
   return pinTextsPlacedUnlikeKicad
 }
 
-test("repro12: snapshots pin names and numbers beside KiCad's own drawing", async () => {
+test("repro13: snapshots pin names and numbers beside KiCad's own drawing", async () => {
   const { imported, importedPinTexts } = await importFixture()
   const nativeSvg = await readFixtureFile(nativeSvgFileName)
   const pinTextsPlacedUnlikeKicad =
@@ -245,7 +245,7 @@ test("repro12: snapshots pin names and numbers beside KiCad's own drawing", asyn
   await expect(snapshot).toMatchSvgSnapshot(import.meta.path, "pin-text")
 })
 
-test.failing("repro12: places pin names and numbers where KiCad does", async () => {
+test.failing("repro13: places pin names and numbers where KiCad does", async () => {
   const { importedPinTexts } = await importFixture()
   expect(importedPinTexts).toEqual(kicadPinTexts)
 })
