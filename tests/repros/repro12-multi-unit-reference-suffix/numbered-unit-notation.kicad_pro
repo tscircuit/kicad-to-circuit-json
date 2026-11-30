@@ -1,0 +1,10 @@
+{
+  "meta": {
+    "filename": "numbered-unit-notation.kicad_pro",
+    "version": 3
+  },
+  "schematic": {
+    "subpart_first_id": 49,
+    "subpart_id_separator": 46
+  }
+}
