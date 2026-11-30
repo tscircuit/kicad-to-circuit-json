@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test"
 import "bun-match-svg"
-import type { CircuitJson, SchematicText } from "circuit-json"
+import type { CircuitJson, Point, SchematicText } from "circuit-json"
 import { convertCircuitJsonToSchematicSvg } from "circuit-to-svg"
 import { applyToPoint, inverse, type Matrix } from "transformation-matrix"
 import { KicadToCircuitJsonConverter } from "../../../lib"
+import { takeKicadSnapshot } from "../../fixtures/take-kicad-snapshot"
 
 // Q1 to Q6 are one transistor with (pin_names (offset 0)), the setting of Q1
 // to Q3 of KiCad's pic_programmer demo, in each rotation (Q1, Q3, Q4, Q5) and
@@ -14,10 +15,6 @@ import { KicadToCircuitJsonConverter } from "../../../lib"
 // U5      no pin_names in the file, which is KiCad's default offset of 0.508
 const fixtureFileName = "pin-name-placement.kicad_sch"
 
-// KiCad 10.0.1's own drawing of the fixture, from
-// kicad-cli sch export svg --exclude-drawing-sheet --no-background-color
-const nativeSvgFileName = "pin-name-placement.native.svg"
-
 type PinText = [
   text: string,
   /** Where the text is attached, in millimetres on the KiCad sheet */
@@ -27,8 +24,9 @@ type PinText = [
   anchor: SchematicText["anchor"],
 ]
 
-// Where KiCad attaches every pin name and number in the native drawing, with
-// the schematic_text rotation and anchor that draw it the same way. A rotation
+// Where KiCad 10.0.1 attaches every pin name and number of the fixture, read
+// from its own drawing, with the schematic_text rotation and anchor that draw
+// it the same way. A rotation
 // of -90 is text read from bottom to top, the only way KiCad writes pin text
 // on a vertical pin.
 //
@@ -130,13 +128,16 @@ const kicadPinTexts: Record<string, PinText[]> = {
   ],
 }
 
-async function readFixtureFile(fileName: string) {
-  return Bun.file(new URL(`./${fileName}`, import.meta.url)).text()
+const svgContents = (svg: string) =>
+  svg.replace(/^[\s\S]*?<svg\b[^>]*>/, "").replace(/<\/svg>\s*$/, "")
+
+async function readFixture() {
+  return Bun.file(new URL(`./${fixtureFileName}`, import.meta.url)).text()
 }
 
 async function importFixture() {
   const converter = new KicadToCircuitJsonConverter()
-  converter.addFile(fixtureFileName, await readFixtureFile(fixtureFileName))
+  converter.addFile(fixtureFileName, await readFixture())
   converter.runUntilFinished()
   const imported = converter.getOutput()
 
@@ -149,6 +150,24 @@ async function importFixture() {
   }
 }
 
+async function drawFixtureWithKicad() {
+  const kicadSnapshot = await takeKicadSnapshot({
+    kicadFileContent: await readFixture(),
+    kicadFileType: "sch",
+    generatePng: false,
+    excludeDrawingSheet: true,
+  })
+  const kicadSvg = Object.values(kicadSnapshot.generatedFileContent)[0]
+  if (!kicadSvg) throw new Error("Expected KiCad to draw the fixture")
+
+  return kicadSvg.toString()
+}
+
+type ImportedText = SchematicText & {
+  /** Where the text is attached, in millimetres on the KiCad sheet */
+  sheetPosition: Point
+}
+
 /**
  * For every pin text of KiCad's drawing, the imported text with the same
  * content that is nearest to it, written the way kicadPinTexts is.
@@ -157,26 +176,21 @@ function getImportedPinTexts(
   circuitJson: CircuitJson,
   circuitJsonToKicadSheet: Matrix,
 ) {
-  const importedTexts = circuitJson.flatMap((element) =>
-    element.type === "schematic_text"
-      ? [
-          {
-            ...element,
-            sheetPosition: applyToPoint(
-              circuitJsonToKicadSheet,
-              element.position,
-            ),
-          },
-        ]
-      : [],
-  )
+  const importedTexts: ImportedText[] = []
+  for (const element of circuitJson) {
+    if (element.type !== "schematic_text") continue
+    importedTexts.push({
+      ...element,
+      sheetPosition: applyToPoint(circuitJsonToKicadSheet, element.position),
+    })
+  }
   const roundToMicrometre = (millimetres: number) =>
     Math.round(millimetres * 1000) / 1000
 
   const importedPinTexts: Record<string, PinText[]> = {}
   for (const [symbol, pinTexts] of Object.entries(kicadPinTexts)) {
     importedPinTexts[symbol] = pinTexts.map(([text, x, y]) => {
-      const distanceToKicadText = (importedText: (typeof importedTexts)[0]) =>
+      const distanceToKicadText = (importedText: ImportedText) =>
         Math.hypot(
           importedText.sheetPosition.x - x,
           importedText.sheetPosition.y - y,
@@ -217,14 +231,17 @@ function countPinTextsPlacedUnlikeKicad(
 
 test("repro13: snapshots pin names and numbers beside KiCad's own drawing", async () => {
   const { imported, importedPinTexts } = await importFixture()
-  const nativeSvg = await readFixtureFile(nativeSvgFileName)
+  const kicadSvg = await drawFixtureWithKicad()
+  const kicadViewBox = kicadSvg.match(/viewBox="([^"]+)"/)?.[1]
+  if (!kicadViewBox) throw new Error("Missing native schematic viewBox")
+
+  const pinTextCount = Object.values(kicadPinTexts).flat().length
   const pinTextsPlacedUnlikeKicad =
     countPinTextsPlacedUnlikeKicad(importedPinTexts)
-  const pinTextCount = Object.values(kicadPinTexts).flat().length
-  const importedSummary =
-    pinTextsPlacedUnlikeKicad === 0
-      ? `all ${pinTextCount} pin names and numbers placed where KiCad places them`
-      : `${pinTextsPlacedUnlikeKicad} of ${pinTextCount} pin names and numbers placed another way`
+  let importedSummary = `all ${pinTextCount} pin names and numbers placed where KiCad places them`
+  if (pinTextsPlacedUnlikeKicad > 0) {
+    importedSummary = `${pinTextsPlacedUnlikeKicad} of ${pinTextCount} pin names and numbers placed another way`
+  }
 
   const panelWidth = 920
   const panelHeight = 445
@@ -236,14 +253,14 @@ test("repro13: snapshots pin names and numbers beside KiCad's own drawing", asyn
     <text x="16" y="53" font-size="15">A transistor with pin name offset 0 in each rotation (Q1, Q3, Q4, Q5) and mirrored (Q2, Q6); a box with pin names inside (U1, U2, U5) and with offset 0 and hidden numbers (U3) or names (U4)</text>
   </g>
   <rect x="0" y="72" width="${panelWidth}" height="${panelHeight}" fill="#f5f1ed"/>
-  <image x="0" y="72" width="${panelWidth}" height="${panelHeight}" preserveAspectRatio="xMidYMid meet" href="data:image/svg+xml;base64,${Buffer.from(nativeSvg).toString("base64")}"/>
+  <svg x="0" y="72" width="${panelWidth}" height="${panelHeight}" viewBox="${kicadViewBox}" preserveAspectRatio="xMidYMid meet">${svgContents(kicadSvg)}</svg>
   <g transform="translate(${panelWidth} 72)">${convertCircuitJsonToSchematicSvg(
     imported,
     { width: panelWidth, height: panelHeight },
   )}</g>
 </svg>`
   await expect(snapshot).toMatchSvgSnapshot(import.meta.path, "pin-text")
-})
+}, 30_000)
 
 test("repro13: places pin names and numbers where KiCad does", async () => {
   const { importedPinTexts } = await importFixture()
