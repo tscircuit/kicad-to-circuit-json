@@ -146,6 +146,10 @@ test("kicad-to-circuit-json: pic_programmer schematic", async () => {
   expect(schematicTextValues).toContain("ADJUST for VPP = 13V")
   expect(schematicTextValues).toContain("pic_sockets")
   expect(schematicTextValues).toContain("VPP-MCLR")
+  // The four gates of the 74HC125 U2 carry their unit, as KiCad draws them.
+  expect(
+    schematicTextValues.filter((text) => text.startsWith("U2")).sort(),
+  ).toEqual(["U2A", "U2B", "U2C", "U2D"])
   const sheetPinNames = new Set([
     "VPP-MCLR",
     "CLOCK-RB6",

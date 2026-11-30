@@ -67,13 +67,13 @@ test("repro12: snapshots the Reference text of multi-unit symbols", async () => 
   ).toMatchSvgSnapshot(import.meta.path, "reference-text")
 })
 
-test.failing("repro12: writes the unit of a multi-unit symbol behind its Reference", async () => {
+test("repro12: writes the unit of a multi-unit symbol behind its Reference", async () => {
   const imported = await importFixture([schematicFileName])
 
   expect(getReferenceTexts(imported)).toEqual(kicadReferenceTexts)
 })
 
-test.failing("repro12: writes the unit in the notation the project sets", async () => {
+test("repro12: writes the unit in the notation the project sets", async () => {
   const imported = await importFixture([
     schematicFileName,
     numberedUnitsProjectFileName,
