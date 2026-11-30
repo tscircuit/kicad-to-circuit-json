@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { parseKicadSch } from "kicadts"
-import { getSymbolRootSheetInstance } from "../lib/stages/schematic/utils/getSymbolSheetInstance"
+import { getSymbolRootSheetInstance } from "../lib/stages/schematic/utils/getSymbolRootSheetInstance"
 import { getSymbolUnitSuffix } from "../lib/stages/schematic/utils/getSymbolUnitSuffix"
 
 // The expected values are what KiCad 10.0.1 draws (kicad-cli sch export svg).

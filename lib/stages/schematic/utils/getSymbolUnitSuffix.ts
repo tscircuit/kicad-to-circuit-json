@@ -1,7 +1,7 @@
 import type { SchematicSymbol } from "kicadts"
 import type { KicadProject } from "../../../types"
 import { getSymbolUnitCount } from "../emitKicadSymbolGeometry"
-import type { SymbolSheetInstance } from "./getSymbolSheetInstance"
+import type { SymbolSheetInstance } from "./getSymbolRootSheetInstance"
 
 function charCode(character: string): number {
   return character.charCodeAt(0)

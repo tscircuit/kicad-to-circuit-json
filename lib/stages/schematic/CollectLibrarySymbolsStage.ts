@@ -14,7 +14,7 @@ import {
   emitKicadSymbolGeometry,
   getPinsForSymbolInstance,
 } from "./emitKicadSymbolGeometry"
-import { getSymbolRootSheetInstance } from "./utils/getSymbolSheetInstance"
+import { getSymbolRootSheetInstance } from "./utils/getSymbolRootSheetInstance"
 import { getSymbolUnitSuffix } from "./utils/getSymbolUnitSuffix"
 import { inferSymbolName } from "./utils/inferSymbolName"
 
