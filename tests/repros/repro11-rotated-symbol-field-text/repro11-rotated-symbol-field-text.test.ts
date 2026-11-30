@@ -118,7 +118,7 @@ test("repro11: snapshots symbol field text beside KiCad's own drawing", async ()
   await expect(snapshot).toMatchSvgSnapshot(import.meta.path, "field-text")
 })
 
-test.failing("repro11: writes symbol field text the way KiCad does", async () => {
+test("repro11: writes symbol field text the way KiCad does", async () => {
   const { importedFieldPlacements } = await importFixture()
   expect(importedFieldPlacements).toEqual(kicadFieldPlacements)
 })

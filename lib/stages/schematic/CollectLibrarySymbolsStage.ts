@@ -14,6 +14,7 @@ import {
   emitKicadSymbolGeometry,
   getPinsForSymbolInstance,
 } from "./emitKicadSymbolGeometry"
+import { getSymbolFieldTextPlacement } from "./getSymbolFieldTextPlacement"
 import { inferSymbolName } from "./utils/inferSymbolName"
 
 /**
@@ -245,20 +246,9 @@ export class CollectLibrarySymbolsStage extends ConverterStage {
           this.ctx.k2cMatSch,
           property.at ?? symbol.at ?? { x: 0, y: 0 },
         ),
-        rotation: normalizeReadableRotation(
-          -(property.at?.angle ?? 0) + (symbol.at?.angle ?? 0),
-        ),
-        anchor: property.effects?.justify?.horizontal ?? "center",
+        ...getSymbolFieldTextPlacement({ instance: symbol, property }),
         color: "rgb(132, 0, 0)",
       })
     }
   }
-}
-
-const normalizeReadableRotation = (rotation: number): number => {
-  let normalized = ((rotation % 360) + 360) % 360
-  if (normalized > 180) normalized -= 360
-  if (normalized > 90) normalized -= 180
-  if (normalized < -90) normalized += 180
-  return normalized
 }
