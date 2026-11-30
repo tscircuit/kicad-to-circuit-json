@@ -1,0 +1,501 @@
+(kicad_sch
+	(version 20260101)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "7a1f0c52-3b64-4e0d-9a55-2f6f1f0b7c11")
+	(paper "User" 110 60)
+	(lib_symbols
+		(symbol "repro:C"
+			(pin_numbers
+				(hide yes)
+			)
+			(pin_names
+				(offset 0.254)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "C"
+				(at 0.635 2.54 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(justify left)
+				)
+			)
+			(property "Value" "C"
+				(at 0.635 -2.54 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(justify left)
+				)
+			)
+			(symbol "C_0_1"
+				(polyline
+					(pts
+						(xy -2.032 0.762) (xy 2.032 0.762)
+					)
+					(stroke
+						(width 0.508)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -2.032 -0.762) (xy 2.032 -0.762)
+					)
+					(stroke
+						(width 0.508)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+			)
+			(symbol "C_1_1"
+				(pin passive line
+					(at 0 3.81 270)
+					(length 2.794)
+					(name ""
+						(effects
+							(font
+								(size 1.016 1.016)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.016 1.016)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 0 -3.81 90)
+					(length 2.794)
+					(name ""
+						(effects
+							(font
+								(size 1.016 1.016)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.016 1.016)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
+	)
+	(symbol
+		(lib_id "repro:C")
+		(at 16 16 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "7a1f0c52-3b64-4e0d-9a55-000000000001")
+		(property "Reference" "C1"
+			(at 16.635 13.46 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "0deg"
+			(at 16.635 18.54 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "7a1f0c52-3b64-4e0d-9a55-000000000101")
+		)
+		(pin "2"
+			(uuid "7a1f0c52-3b64-4e0d-9a55-000000000201")
+		)
+		(instances
+			(project "rotated-symbol-fields"
+				(path "/7a1f0c52-3b64-4e0d-9a55-2f6f1f0b7c11"
+					(reference "C1")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "repro:C")
+		(at 42 16 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "7a1f0c52-3b64-4e0d-9a55-000000000002")
+		(property "Reference" "C2"
+			(at 39.46 15.365 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "90deg"
+			(at 44.54 15.365 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "7a1f0c52-3b64-4e0d-9a55-000000000102")
+		)
+		(pin "2"
+			(uuid "7a1f0c52-3b64-4e0d-9a55-000000000202")
+		)
+		(instances
+			(project "rotated-symbol-fields"
+				(path "/7a1f0c52-3b64-4e0d-9a55-2f6f1f0b7c11"
+					(reference "C2")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "repro:C")
+		(at 68 16 180)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "7a1f0c52-3b64-4e0d-9a55-000000000003")
+		(property "Reference" "C3"
+			(at 67.365 18.54 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "180deg"
+			(at 67.365 13.46 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "7a1f0c52-3b64-4e0d-9a55-000000000103")
+		)
+		(pin "2"
+			(uuid "7a1f0c52-3b64-4e0d-9a55-000000000203")
+		)
+		(instances
+			(project "rotated-symbol-fields"
+				(path "/7a1f0c52-3b64-4e0d-9a55-2f6f1f0b7c11"
+					(reference "C3")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "repro:C")
+		(at 94 16 270)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "7a1f0c52-3b64-4e0d-9a55-000000000004")
+		(property "Reference" "C4"
+			(at 96.54 16.635 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "270deg"
+			(at 91.46 16.635 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "7a1f0c52-3b64-4e0d-9a55-000000000104")
+		)
+		(pin "2"
+			(uuid "7a1f0c52-3b64-4e0d-9a55-000000000204")
+		)
+		(instances
+			(project "rotated-symbol-fields"
+				(path "/7a1f0c52-3b64-4e0d-9a55-2f6f1f0b7c11"
+					(reference "C4")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "repro:C")
+		(at 16 44 0)
+		(mirror y)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "7a1f0c52-3b64-4e0d-9a55-000000000005")
+		(property "Reference" "C5"
+			(at 15.365 41.46 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Value" "mirY"
+			(at 15.365 46.54 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "1"
+			(uuid "7a1f0c52-3b64-4e0d-9a55-000000000105")
+		)
+		(pin "2"
+			(uuid "7a1f0c52-3b64-4e0d-9a55-000000000205")
+		)
+		(instances
+			(project "rotated-symbol-fields"
+				(path "/7a1f0c52-3b64-4e0d-9a55-2f6f1f0b7c11"
+					(reference "C5")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "repro:C")
+		(at 42 44 90)
+		(mirror x)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "7a1f0c52-3b64-4e0d-9a55-000000000006")
+		(property "Reference" "C6"
+			(at 39.46 44.635 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "90mirX"
+			(at 44.54 44.635 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "7a1f0c52-3b64-4e0d-9a55-000000000106")
+		)
+		(pin "2"
+			(uuid "7a1f0c52-3b64-4e0d-9a55-000000000206")
+		)
+		(instances
+			(project "rotated-symbol-fields"
+				(path "/7a1f0c52-3b64-4e0d-9a55-2f6f1f0b7c11"
+					(reference "C6")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "repro:C")
+		(at 68 44 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "7a1f0c52-3b64-4e0d-9a55-000000000007")
+		(property "Reference" "C7"
+			(at 66.73 42.73 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "fld90"
+			(at 75.62 42.73 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "7a1f0c52-3b64-4e0d-9a55-000000000107")
+		)
+		(pin "2"
+			(uuid "7a1f0c52-3b64-4e0d-9a55-000000000207")
+		)
+		(instances
+			(project "rotated-symbol-fields"
+				(path "/7a1f0c52-3b64-4e0d-9a55-2f6f1f0b7c11"
+					(reference "C7")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "repro:C")
+		(at 94 44 180)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "7a1f0c52-3b64-4e0d-9a55-000000000008")
+		(property "Reference" "C8"
+			(at 93.365 46.54 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Value" "180tb"
+			(at 93.365 41.46 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "1"
+			(uuid "7a1f0c52-3b64-4e0d-9a55-000000000108")
+		)
+		(pin "2"
+			(uuid "7a1f0c52-3b64-4e0d-9a55-000000000208")
+		)
+		(instances
+			(project "rotated-symbol-fields"
+				(path "/7a1f0c52-3b64-4e0d-9a55-2f6f1f0b7c11"
+					(reference "C8")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)
