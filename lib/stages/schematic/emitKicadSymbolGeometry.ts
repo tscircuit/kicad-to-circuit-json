@@ -61,6 +61,36 @@ type SymbolGeometryResult = {
   size: { width: number; height: number }
 }
 
+/**
+ * A library symbol keeps its drawing in sub-symbols named
+ * <name>_<unit>_<bodyStyle>. Unit 0 is drawn for every unit and body style 0
+ * for every body style.
+ */
+const getSubSymbolUnitAndBodyStyle = (
+  subSymbol: SchematicSymbol,
+): { unit: number; bodyStyle: number } | null => {
+  const unitAndBodyStyle = subSymbol.libraryId?.match(/_(\d+)_(\d+)$/)
+  if (!unitAndBodyStyle) return null
+
+  return {
+    unit: Number(unitAndBodyStyle[1]),
+    bodyStyle: Number(unitAndBodyStyle[2]),
+  }
+}
+
+/**
+ * The number of units of a library symbol: the highest unit number among its
+ * sub-symbols. This is how KiCad counts them, so a symbol whose only
+ * sub-symbols are units 1 and 3 has three units.
+ */
+export const getSymbolUnitCount = (librarySymbol: SchematicSymbol): number =>
+  Math.max(
+    0,
+    ...librarySymbol.subSymbols.map(
+      (subSymbol) => getSubSymbolUnitAndBodyStyle(subSymbol)?.unit ?? 0,
+    ),
+  )
+
 export const getApplicableSymbolParts = (
   librarySymbol: SchematicSymbol,
   instance: SchematicSymbol,
@@ -68,15 +98,12 @@ export const getApplicableSymbolParts = (
   const unit = instance.unit ?? 1
   const bodyStyle = instance.bodyStyle ?? 1
   const applicableSubSymbols = librarySymbol.subSymbols.filter((subSymbol) => {
-    const unitAndBodyStyle = subSymbol.libraryId?.match(/_(\d+)_(\d+)$/)
-    if (!unitAndBodyStyle) return true
-
-    const subSymbolUnit = Number(unitAndBodyStyle[1])
-    const subSymbolBodyStyle = Number(unitAndBodyStyle[2])
+    const subSymbolPart = getSubSymbolUnitAndBodyStyle(subSymbol)
+    if (!subSymbolPart) return true
 
     return (
-      (subSymbolUnit === 0 || subSymbolUnit === unit) &&
-      (subSymbolBodyStyle === 0 || subSymbolBodyStyle === bodyStyle)
+      (subSymbolPart.unit === 0 || subSymbolPart.unit === unit) &&
+      (subSymbolPart.bodyStyle === 0 || subSymbolPart.bodyStyle === bodyStyle)
     )
   })
 

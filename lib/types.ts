@@ -41,6 +41,15 @@ export interface KicadProject {
     }
   }
   net_settings?: KicadNetSettings
+  schematic?: {
+    /**
+     * Character code of the first unit of a multi-unit symbol: 65 ("A")
+     * letters the units, a digit numbers them.
+     */
+    subpart_first_id?: number
+    /** Character code written between Reference and unit, 0 for none. */
+    subpart_id_separator?: number
+  }
 }
 
 export interface ConverterContext {
