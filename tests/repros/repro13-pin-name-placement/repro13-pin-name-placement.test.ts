@@ -245,7 +245,7 @@ test("repro13: snapshots pin names and numbers beside KiCad's own drawing", asyn
   await expect(snapshot).toMatchSvgSnapshot(import.meta.path, "pin-text")
 })
 
-test.failing("repro13: places pin names and numbers where KiCad does", async () => {
+test("repro13: places pin names and numbers where KiCad does", async () => {
   const { importedPinTexts } = await importFixture()
   expect(importedPinTexts).toEqual(kicadPinTexts)
 })

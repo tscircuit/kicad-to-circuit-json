@@ -24,10 +24,21 @@ import {
 } from "transformation-matrix"
 import type { ConverterContext } from "../../types"
 import { parseKicadOverlineText } from "../../utils/parse-kicad-overline-text"
+import { getPinTextPlacements } from "./getPinTextPlacements"
 
 const SYMBOL_STROKE_COLOR = "rgb(132, 0, 0)"
 const SYMBOL_FILL_COLOR = "rgb(255, 255, 194)"
 const SCHEMATIC_ARC_ANGLE_FRAME = scale(1, -1)
+// The pin name offset of a symbol that does not write one.
+const DEFAULT_PIN_NAME_OFFSET_MM = 0.508
+// KiCad leaves this much room between a pin line and the text beside it. The
+// text is attached that far from the pin line, plus half the width of the pin
+// line and half the width of the strokes of the text. Both have the default
+// line width of the schematic. A project that sets its own is not read.
+const PIN_TEXT_CLEARANCE_MM = 0.1016
+const DEFAULT_LINE_WIDTH_MM = 0.1524
+const PIN_TEXT_DISTANCE_BESIDE_PIN_MM =
+  PIN_TEXT_CLEARANCE_MM + DEFAULT_LINE_WIDTH_MM
 
 type ShapeChild = {
   token: string
@@ -198,7 +209,8 @@ export const emitKicadSymbolGeometry = ({
       scaleFactor,
       pinNamesHidden: librarySymbol.pinNames?.hide === true,
       pinNumbersHidden: librarySymbol.pinNumbers?.hide === true,
-      pinNameOffset: librarySymbol.pinNames?.offset ?? 0,
+      pinNameOffset:
+        librarySymbol.pinNames?.offset ?? DEFAULT_PIN_NAME_OFFSET_MM,
     })
   }
 
@@ -443,67 +455,42 @@ const emitPinTexts = (params: {
     pinNumbersHidden,
     pinNameOffset,
   } = params
-  const length = Math.hypot(pinEnd.x - pinStart.x, pinEnd.y - pinStart.y)
-  if (length === 0) return
+  if (pinStart.x === pinEnd.x && pinStart.y === pinEnd.y) return
 
-  const inward = {
-    x: (pinEnd.x - pinStart.x) / length,
-    y: (pinEnd.y - pinStart.y) / length,
-  }
-  const rotation = normalizeReadableRotation(
-    (Math.atan2(-inward.y, inward.x) * 180) / Math.PI,
-  )
-  const rotationRadians = (rotation * Math.PI) / 180
-  const normalAboveInCircuitJson = {
-    x: Math.sin(rotationRadians),
-    y: Math.cos(rotationRadians),
-  }
+  const pinNumber = pinNumbersHidden ? undefined : pin.numberString
+  const pinName = pinNamesHidden || pin.name === "~" ? undefined : pin.name
+  const placements = getPinTextPlacements({
+    pinStart,
+    pinEnd,
+    pinNameOffset: pinNameOffset * scaleFactor,
+    distanceBesidePin: PIN_TEXT_DISTANCE_BESIDE_PIN_MM * scaleFactor,
+    isNameDrawn: Boolean(pinName),
+  })
 
-  const pinNumber = pin.numberString
-  if (!pinNumbersHidden && pinNumber) {
-    const fontSize = Math.max(
-      0.05,
-      getFontSize(pin._sxNumber?.effects) * scaleFactor,
-    )
+  if (pinNumber) {
     ctx.db.schematic_text.insert({
       text: pinNumber,
-      font_size: fontSize,
-      position: {
-        x:
-          (pinStart.x + pinEnd.x) / 2 +
-          normalAboveInCircuitJson.x * fontSize * 0.65,
-        y:
-          (pinStart.y + pinEnd.y) / 2 +
-          normalAboveInCircuitJson.y * fontSize * 0.65,
-      },
-      rotation,
-      anchor: "center",
+      font_size: Math.max(
+        0.05,
+        getFontSize(pin._sxNumber?.effects) * scaleFactor,
+      ),
+      ...placements.number,
       color: SYMBOL_STROKE_COLOR,
     })
   }
 
-  if (!pinNamesHidden && pin.name && pin.name !== "~") {
-    const pinNameLabel = parseKicadOverlineText(pin.name)
-    const fontSize = Math.max(
-      0.05,
-      getFontSize(pin._sxName?.effects) * scaleFactor,
-    )
-    const estimatedTextWidth = pinNameLabel.text.length * fontSize * 0.6
-    const distanceFromBody =
-      pinNameOffset * scaleFactor + estimatedTextWidth / 2
-    const pinText = {
+  if (pinName) {
+    const pinNameLabel = parseKicadOverlineText(pinName)
+    ctx.db.schematic_text.insert({
       text: pinNameLabel.text,
       text_parts: pinNameLabel.textParts,
-      font_size: fontSize,
-      position: {
-        x: pinEnd.x + inward.x * distanceFromBody,
-        y: pinEnd.y + inward.y * distanceFromBody,
-      },
-      rotation,
-      anchor: "center" as const,
+      font_size: Math.max(
+        0.05,
+        getFontSize(pin._sxName?.effects) * scaleFactor,
+      ),
+      ...placements.name,
       color: "rgb(0, 100, 100)",
-    }
-    ctx.db.schematic_text.insert(pinText)
+    })
   }
 }
 
@@ -677,12 +664,4 @@ const getFilledArcPathPoints = (
       y: center.y - radius * Math.sin(angleRadians),
     }
   })
-}
-
-const normalizeReadableRotation = (rotation: number): number => {
-  let normalized = ((rotation % 360) + 360) % 360
-  if (normalized > 180) normalized -= 360
-  if (normalized > 90) normalized -= 180
-  if (normalized < -90) normalized += 180
-  return normalized
 }
