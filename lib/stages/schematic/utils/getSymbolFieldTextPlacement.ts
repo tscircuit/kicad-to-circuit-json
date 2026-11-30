@@ -15,6 +15,9 @@ const OPPOSITE_VERTICAL_JUSTIFY = {
   bottom: "top",
 } as const
 
+type HorizontalJustify = keyof typeof OPPOSITE_HORIZONTAL_JUSTIFY
+type VerticalJustify = keyof typeof OPPOSITE_VERTICAL_JUSTIFY
+
 // schematic_text rotation is the negated KiCad text angle, and KiCad writes
 // vertical field text at 90 degrees: read from bottom to top.
 const VERTICAL_FIELD_TEXT_ROTATION = -90
@@ -42,30 +45,33 @@ export function getSymbolFieldTextPlacement({
   const writingDirection = applyToPoint(fieldOrientation, { x: 1, y: 0 })
   const glyphTopDirection = applyToPoint(fieldOrientation, { x: 0, y: 1 })
 
-  const isVertical = Math.abs(writingDirection.y) > Math.abs(writingDirection.x)
-  const isWrittenBackwards = isVertical
-    ? writingDirection.y < 0
-    : writingDirection.x < 0
-  // Text read from bottom to top has the top of its glyphs on the left.
-  const isUpsideDown = isVertical
-    ? glyphTopDirection.x > 0
-    : glyphTopDirection.y < 0
+  let rotation: number
+  let isWrittenBackwards: boolean
+  let isUpsideDown: boolean
+  if (Math.abs(writingDirection.y) > Math.abs(writingDirection.x)) {
+    // Vertical text is read from bottom to top, with the top of its glyphs on
+    // the left.
+    rotation = VERTICAL_FIELD_TEXT_ROTATION
+    isWrittenBackwards = writingDirection.y < 0
+    isUpsideDown = glyphTopDirection.x > 0
+  } else {
+    rotation = 0
+    isWrittenBackwards = writingDirection.x < 0
+    isUpsideDown = glyphTopDirection.y < 0
+  }
 
   const justify = property.effects?.justify
-  const horizontalJustify = justify?.horizontal ?? "center"
-  const verticalJustify = justify?.vertical ?? "center"
-  const horizontalAnchor = isWrittenBackwards
-    ? OPPOSITE_HORIZONTAL_JUSTIFY[horizontalJustify]
-    : horizontalJustify
-  const verticalAnchor = isUpsideDown
-    ? OPPOSITE_VERTICAL_JUSTIFY[verticalJustify]
-    : verticalJustify
-
-  return {
-    rotation: isVertical ? VERTICAL_FIELD_TEXT_ROTATION : 0,
-    anchor:
-      verticalAnchor === "center"
-        ? horizontalAnchor
-        : `${verticalAnchor}_${horizontalAnchor}`,
+  let horizontalAnchor: HorizontalJustify = justify?.horizontal ?? "center"
+  if (isWrittenBackwards) {
+    horizontalAnchor = OPPOSITE_HORIZONTAL_JUSTIFY[horizontalAnchor]
   }
+  let verticalAnchor: VerticalJustify = justify?.vertical ?? "center"
+  if (isUpsideDown) {
+    verticalAnchor = OPPOSITE_VERTICAL_JUSTIFY[verticalAnchor]
+  }
+
+  if (verticalAnchor === "center") {
+    return { rotation, anchor: horizontalAnchor }
+  }
+  return { rotation, anchor: `${verticalAnchor}_${horizontalAnchor}` }
 }
