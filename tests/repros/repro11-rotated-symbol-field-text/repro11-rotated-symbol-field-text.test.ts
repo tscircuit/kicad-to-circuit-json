@@ -13,13 +13,9 @@ import { KicadToCircuitJsonConverter } from "../../../lib"
 // symbol decide which way KiCad writes it.
 const fixtureFileName = "rotated-symbol-fields.kicad_sch"
 
-// KiCad 10.0.1's own drawing of the fixture, from
-// kicad-cli sch export svg --exclude-drawing-sheet --no-background-color
-const nativeSvgFileName = "rotated-symbol-fields.native.svg"
-
 type FieldPlacement = Pick<SchematicText, "rotation" | "anchor">
 
-// How KiCad draws each field in the native drawing, as the schematic_text
+// How KiCad 10.0.1 draws each field of the fixture, as the schematic_text
 // rotation and anchor that give the same drawing. A rotation of -90 is text
 // read from bottom to top, the only way KiCad writes vertical field text.
 const kicadFieldPlacements: Record<string, FieldPlacement> = {
@@ -41,17 +37,15 @@ const kicadFieldPlacements: Record<string, FieldPlacement> = {
   "180tb": { rotation: 0, anchor: "bottom_right" },
 }
 
-async function readFixtureFile(fileName: string) {
-  return Bun.file(new URL(`./${fileName}`, import.meta.url)).text()
-}
-
 async function importFixture() {
   const converter = new KicadToCircuitJsonConverter()
-  converter.addFile(fixtureFileName, await readFixtureFile(fixtureFileName))
+  const content = await Bun.file(
+    new URL(`./${fixtureFileName}`, import.meta.url),
+  ).text()
+  converter.addFile(fixtureFileName, content)
   converter.runUntilFinished()
-  const imported = converter.getOutput()
 
-  return { imported, importedFieldPlacements: getFieldPlacements(imported) }
+  return converter.getOutput()
 }
 
 function getFieldPlacements(circuitJson: CircuitJson) {
@@ -68,57 +62,16 @@ function getFieldPlacements(circuitJson: CircuitJson) {
   return fieldPlacements
 }
 
-function countFieldsPlacedUnlikeKicad(
-  importedFieldPlacements: Record<string, FieldPlacement>,
-) {
-  let fieldsPlacedUnlikeKicad = 0
-  for (const [text, kicadFieldPlacement] of Object.entries(
-    kicadFieldPlacements,
-  )) {
-    const importedFieldPlacement = importedFieldPlacements[text]
-    if (
-      importedFieldPlacement?.rotation !== kicadFieldPlacement.rotation ||
-      importedFieldPlacement?.anchor !== kicadFieldPlacement.anchor
-    ) {
-      fieldsPlacedUnlikeKicad++
-    }
-  }
+test("repro11: snapshots symbol field text on rotated and mirrored symbols", async () => {
+  const imported = await importFixture()
 
-  return fieldsPlacedUnlikeKicad
-}
-
-test("repro11: snapshots symbol field text beside KiCad's own drawing", async () => {
-  const { imported, importedFieldPlacements } = await importFixture()
-  const nativeSvg = await readFixtureFile(nativeSvgFileName)
-  const fieldsPlacedUnlikeKicad = countFieldsPlacedUnlikeKicad(
-    importedFieldPlacements,
-  )
-  const fieldCount = Object.keys(kicadFieldPlacements).length
-  const importedSummary =
-    fieldsPlacedUnlikeKicad === 0
-      ? `all ${fieldCount} field texts written the way KiCad writes them`
-      : `${fieldsPlacedUnlikeKicad} of ${fieldCount} field texts written another way`
-
-  const panelWidth = 880
-  const panelHeight = 480
-  const snapshot = `<svg xmlns="http://www.w3.org/2000/svg" width="${panelWidth * 2}" height="${panelHeight + 72}" viewBox="0 0 ${panelWidth * 2} ${panelHeight + 72}">
-  <rect width="100%" height="100%" fill="#101820"/>
-  <g fill="white" font-family="sans-serif" font-size="19">
-    <text x="16" y="27">Native KiCad</text>
-    <text x="${panelWidth + 16}" y="27">Imported: ${importedSummary}</text>
-    <text x="16" y="53" font-size="15">One capacitor in each rotation (C1 to C4), mirrored (C5, C6) and with turned fields (C7); C5 and C8 have top and bottom justified fields; every field is left justified in the file</text>
-  </g>
-  <rect x="0" y="72" width="${panelWidth}" height="${panelHeight}" fill="#f5f1ed"/>
-  <image x="0" y="72" width="${panelWidth}" height="${panelHeight}" preserveAspectRatio="xMidYMid meet" href="data:image/svg+xml;base64,${Buffer.from(nativeSvg).toString("base64")}"/>
-  <g transform="translate(${panelWidth} 72)">${convertCircuitJsonToSchematicSvg(
-    imported,
-    { width: panelWidth, height: panelHeight },
-  )}</g>
-</svg>`
-  await expect(snapshot).toMatchSvgSnapshot(import.meta.path, "field-text")
+  await expect(
+    convertCircuitJsonToSchematicSvg(imported, { width: 1200, height: 660 }),
+  ).toMatchSvgSnapshot(import.meta.path, "field-text")
 })
 
 test.failing("repro11: writes symbol field text the way KiCad does", async () => {
-  const { importedFieldPlacements } = await importFixture()
-  expect(importedFieldPlacements).toEqual(kicadFieldPlacements)
+  const imported = await importFixture()
+
+  expect(getFieldPlacements(imported)).toEqual(kicadFieldPlacements)
 })
