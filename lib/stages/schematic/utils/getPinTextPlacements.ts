@@ -21,7 +21,7 @@ const VERTICAL_PIN_TEXT_ROTATION = -90
  * symbol, so all of this is decided by where the pin ended up on the sheet.
  * Points and distances are in Circuit JSON units, where y points up.
  */
-export const getPinTextPlacements = ({
+export function getPinTextPlacements({
   pinStart,
   pinEnd,
   pinNameOffset,
@@ -36,7 +36,7 @@ export const getPinTextPlacements = ({
   /** From the middle of the pin line to where text beside it is attached */
   distanceBesidePin: number
   isNameDrawn: boolean
-}): { name: PinTextPlacement; number: PinTextPlacement } => {
+}): { name: PinTextPlacement; number: PinTextPlacement } {
   const pinLength = Math.hypot(pinEnd.x - pinStart.x, pinEnd.y - pinStart.y)
   const intoSymbol = {
     x: (pinEnd.x - pinStart.x) / pinLength,
@@ -47,19 +47,26 @@ export const getPinTextPlacements = ({
     y: (pinStart.y + pinEnd.y) / 2,
   }
 
-  const isVertical = Math.abs(intoSymbol.y) > Math.abs(intoSymbol.x)
-  const isWrittenIntoSymbol = isVertical ? intoSymbol.y > 0 : intoSymbol.x > 0
-  const writingDirection = isWrittenIntoSymbol
-    ? intoSymbol
-    : { x: -intoSymbol.x, y: -intoSymbol.y }
+  let rotation: number
+  let isWrittenIntoSymbol: boolean
+  if (Math.abs(intoSymbol.y) > Math.abs(intoSymbol.x)) {
+    rotation = VERTICAL_PIN_TEXT_ROTATION
+    isWrittenIntoSymbol = intoSymbol.y > 0
+  } else {
+    rotation = 0
+    isWrittenIntoSymbol = intoSymbol.x > 0
+  }
+  let writingDirection = intoSymbol
+  if (!isWrittenIntoSymbol) {
+    writingDirection = { x: -intoSymbol.x, y: -intoSymbol.y }
+  }
   // The tops of the letters face a quarter turn counterclockwise from the
   // direction the text is written in.
   const letterTopDirection = { x: -writingDirection.y, y: writingDirection.x }
-  const rotation = isVertical ? VERTICAL_PIN_TEXT_ROTATION : 0
 
   // Text beside the pin is centred on the pin. On the side the tops of the
   // letters face it stands on the pin, on the other side it hangs from it.
-  const besidePinOnLetterTopSide: PinTextPlacement = {
+  const standingOnPin: PinTextPlacement = {
     position: {
       x: pinMiddle.x + letterTopDirection.x * distanceBesidePin,
       y: pinMiddle.y + letterTopDirection.y * distanceBesidePin,
@@ -67,7 +74,7 @@ export const getPinTextPlacements = ({
     rotation,
     anchor: "bottom",
   }
-  const besidePinOnOtherSide: PinTextPlacement = {
+  const hangingFromPin: PinTextPlacement = {
     position: {
       x: pinMiddle.x - letterTopDirection.x * distanceBesidePin,
       y: pinMiddle.y - letterTopDirection.y * distanceBesidePin,
@@ -75,6 +82,15 @@ export const getPinTextPlacements = ({
     rotation,
     anchor: "top",
   }
+
+  if (pinNameOffset === 0) {
+    if (isNameDrawn) {
+      return { name: standingOnPin, number: hangingFromPin }
+    }
+    // A number without a name takes the name's place.
+    return { name: standingOnPin, number: standingOnPin }
+  }
+
   // Text inside the symbol starts or ends where the offset puts it, whichever
   // keeps it running away from the pin.
   const insideSymbol: PinTextPlacement = {
@@ -83,14 +99,11 @@ export const getPinTextPlacements = ({
       y: pinEnd.y + intoSymbol.y * pinNameOffset,
     },
     rotation,
-    anchor: isWrittenIntoSymbol ? "left" : "right",
+    anchor: "right",
+  }
+  if (isWrittenIntoSymbol) {
+    insideSymbol.anchor = "left"
   }
 
-  const isNameInsideSymbol = pinNameOffset !== 0
-  const isNameBesidePin = isNameDrawn && !isNameInsideSymbol
-
-  return {
-    name: isNameInsideSymbol ? insideSymbol : besidePinOnLetterTopSide,
-    number: isNameBesidePin ? besidePinOnOtherSide : besidePinOnLetterTopSide,
-  }
+  return { name: insideSymbol, number: standingOnPin }
 }

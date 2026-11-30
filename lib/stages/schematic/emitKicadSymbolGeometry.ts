@@ -24,7 +24,7 @@ import {
 } from "transformation-matrix"
 import type { ConverterContext } from "../../types"
 import { parseKicadOverlineText } from "../../utils/parse-kicad-overline-text"
-import { getPinTextPlacements } from "./getPinTextPlacements"
+import { getPinTextPlacements } from "./utils/getPinTextPlacements"
 
 const SYMBOL_STROKE_COLOR = "rgb(132, 0, 0)"
 const SYMBOL_FILL_COLOR = "rgb(255, 255, 194)"
@@ -457,8 +457,10 @@ const emitPinTexts = (params: {
   } = params
   if (pinStart.x === pinEnd.x && pinStart.y === pinEnd.y) return
 
-  const pinNumber = pinNumbersHidden ? undefined : pin.numberString
-  const pinName = pinNamesHidden || pin.name === "~" ? undefined : pin.name
+  let pinNumber = pin.numberString
+  if (pinNumbersHidden) pinNumber = undefined
+  let pinName = pin.name
+  if (pinNamesHidden || pinName === "~") pinName = undefined
   const placements = getPinTextPlacements({
     pinStart,
     pinEnd,
