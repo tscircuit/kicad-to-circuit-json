@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import "bun-match-svg"
-import type { CircuitJson, Point, SchematicText } from "circuit-json"
+import type { CircuitJson, SchematicText } from "circuit-json"
 import { convertCircuitJsonToSchematicSvg } from "circuit-to-svg"
 import { applyToPoint, inverse, type Matrix } from "transformation-matrix"
 import { KicadToCircuitJsonConverter } from "../../../lib"
@@ -143,7 +143,7 @@ async function importFixture() {
 
   return {
     imported,
-    importedPinTexts: getImportedPinTexts(
+    pinTextsPlacedUnlikeKicad: getPinTextsPlacedUnlikeKicad(
       imported,
       inverse(converter.ctx!.k2cMatSch!),
     ),
@@ -163,84 +163,50 @@ async function drawFixtureWithKicad() {
   return kicadSvg.toString()
 }
 
-type ImportedText = SchematicText & {
-  /** Where the text is attached, in millimetres on the KiCad sheet */
-  sheetPosition: Point
-}
-
 /**
- * For every pin text of KiCad's drawing, the imported text with the same
- * content that is nearest to it, written the way kicadPinTexts is.
+ * The pin texts of KiCad's drawing that the import does not have: no imported
+ * text with that content is attached at that point with that rotation and
+ * anchor.
  */
-function getImportedPinTexts(
+function getPinTextsPlacedUnlikeKicad(
   circuitJson: CircuitJson,
   circuitJsonToKicadSheet: Matrix,
 ) {
-  const importedTexts: ImportedText[] = []
-  for (const element of circuitJson) {
-    if (element.type !== "schematic_text") continue
-    importedTexts.push({
-      ...element,
-      sheetPosition: applyToPoint(circuitJsonToKicadSheet, element.position),
-    })
-  }
   const roundToMicrometre = (millimetres: number) =>
     Math.round(millimetres * 1000) / 1000
 
-  const importedPinTexts: Record<string, PinText[]> = {}
-  for (const [symbol, pinTexts] of Object.entries(kicadPinTexts)) {
-    importedPinTexts[symbol] = pinTexts.map(([text, x, y]) => {
-      const distanceToKicadText = (importedText: ImportedText) =>
-        Math.hypot(
-          importedText.sheetPosition.x - x,
-          importedText.sheetPosition.y - y,
-        )
-      const nearest = importedTexts
-        .filter((importedText) => importedText.text === text)
-        .sort((a, b) => distanceToKicadText(a) - distanceToKicadText(b))[0]
-      if (!nearest) throw new Error(`${symbol}: pin text ${text} not imported`)
-
-      return [
-        text,
-        roundToMicrometre(nearest.sheetPosition.x),
-        roundToMicrometre(nearest.sheetPosition.y),
-        nearest.rotation,
-        nearest.anchor,
-      ]
-    })
+  const importedTexts = new Set<string>()
+  for (const element of circuitJson) {
+    if (element.type !== "schematic_text") continue
+    const sheetPosition = applyToPoint(
+      circuitJsonToKicadSheet,
+      element.position,
+    )
+    const importedText: PinText = [
+      element.text,
+      roundToMicrometre(sheetPosition.x),
+      roundToMicrometre(sheetPosition.y),
+      element.rotation,
+      element.anchor,
+    ]
+    importedTexts.add(JSON.stringify(importedText))
   }
 
-  return importedPinTexts
-}
-
-function countPinTextsPlacedUnlikeKicad(
-  importedPinTexts: Record<string, PinText[]>,
-) {
-  let pinTextsPlacedUnlikeKicad = 0
-  for (const [symbol, pinTexts] of Object.entries(kicadPinTexts)) {
-    pinTexts.forEach((kicadPinText, index) => {
-      const importedPinText = importedPinTexts[symbol]?.[index]
-      if (JSON.stringify(importedPinText) !== JSON.stringify(kicadPinText)) {
-        pinTextsPlacedUnlikeKicad++
-      }
-    })
-  }
-
-  return pinTextsPlacedUnlikeKicad
+  return Object.values(kicadPinTexts)
+    .flat()
+    .filter((kicadPinText) => !importedTexts.has(JSON.stringify(kicadPinText)))
 }
 
 test("repro13: snapshots pin names and numbers beside KiCad's own drawing", async () => {
-  const { imported, importedPinTexts } = await importFixture()
+  const { imported, pinTextsPlacedUnlikeKicad } = await importFixture()
   const kicadSvg = await drawFixtureWithKicad()
   const kicadViewBox = kicadSvg.match(/viewBox="([^"]+)"/)?.[1]
   if (!kicadViewBox) throw new Error("Missing native schematic viewBox")
 
   const pinTextCount = Object.values(kicadPinTexts).flat().length
-  const pinTextsPlacedUnlikeKicad =
-    countPinTextsPlacedUnlikeKicad(importedPinTexts)
   let importedSummary = `all ${pinTextCount} pin names and numbers placed where KiCad places them`
-  if (pinTextsPlacedUnlikeKicad > 0) {
-    importedSummary = `${pinTextsPlacedUnlikeKicad} of ${pinTextCount} pin names and numbers placed another way`
+  if (pinTextsPlacedUnlikeKicad.length > 0) {
+    importedSummary = `${pinTextsPlacedUnlikeKicad.length} of ${pinTextCount} pin names and numbers placed another way`
   }
 
   const panelWidth = 920
@@ -263,6 +229,6 @@ test("repro13: snapshots pin names and numbers beside KiCad's own drawing", asyn
 }, 30_000)
 
 test("repro13: places pin names and numbers where KiCad does", async () => {
-  const { importedPinTexts } = await importFixture()
-  expect(importedPinTexts).toEqual(kicadPinTexts)
+  const { pinTextsPlacedUnlikeKicad } = await importFixture()
+  expect(pinTextsPlacedUnlikeKicad).toEqual([])
 })
