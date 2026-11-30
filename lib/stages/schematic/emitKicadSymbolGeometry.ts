@@ -91,23 +91,34 @@ export const getPinsForSymbolInstance = (
     (symbolPart) => symbolPart.pins,
   )
 
-export const createSymbolTransform = (
+/**
+ * The rotation and mirroring of a placed symbol, without its position and
+ * scale.
+ */
+export const createSymbolOrientationTransform = (
   instance: SchematicSymbol,
-  componentCenter: Point,
-  scaleFactor: number,
 ): Matrix => {
   const mirrorX = instance.mirror === "y" ? -1 : 1
   const mirrorY = instance.mirror === "x" ? -1 : 1
 
   return compose(
-    translate(componentCenter.x, componentCenter.y),
-    scale(scaleFactor),
     // compose applies the rightmost matrix first. KiCad rotates symbol
     // geometry before applying the instance mirror.
     scale(mirrorX, mirrorY),
     rotateDEG(instance.at?.angle ?? 0),
   )
 }
+
+export const createSymbolTransform = (
+  instance: SchematicSymbol,
+  componentCenter: Point,
+  scaleFactor: number,
+): Matrix =>
+  compose(
+    translate(componentCenter.x, componentCenter.y),
+    scale(scaleFactor),
+    createSymbolOrientationTransform(instance),
+  )
 
 export const emitKicadSymbolGeometry = ({
   ctx,
