@@ -1,6 +1,7 @@
-// KiCad draws the capital letters of a text as high as its text size, and
-// writes the text into its own SVG drawings with a font size of four thirds of
-// its text size.
+// KiCad draws the capital letters of a text as high as its text size. Where
+// it needs a font size for that text it takes four thirds of the text size:
+// the "Hershey font height to em size conversion" of SVG_PLOTTER::Text in
+// KiCad's common/plotters/SVG_plotter.cpp.
 const FONT_SIZE_PER_KICAD_TEXT_SIZE = 4 / 3
 
 /**

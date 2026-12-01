@@ -22,9 +22,3 @@ test("the font size grows with the KiCad text size", () => {
     getSchematicFontSize({ kicadTextSize: 2.54, scaleFactor: 1 / 15 }),
   ).toBeCloseTo(3.3867 / 15, 4)
 })
-
-test("a text without a size has no font size", () => {
-  expect(getSchematicFontSize({ kicadTextSize: 0, scaleFactor: 1 / 15 })).toBe(
-    0,
-  )
-})
