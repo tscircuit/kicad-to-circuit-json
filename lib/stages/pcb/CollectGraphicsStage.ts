@@ -81,7 +81,10 @@ function convertKiCadAngleToCircuitJsonCcwRotation(
  * - gr_text on silk/fab layers → matching silkscreen/fabrication output
  * - gr_line/gr_arc on silk/fab/courtyard layers → matching PCB output
  * - gr_rect on copper layers (filled) → pcb_smtpad
+ * - gr_rect on silk layers → pcb_silkscreen_rect
  * - gr_poly on copper layers (filled) → pcb_smtpad (polygon)
+ * - gr_poly on silk layers → pcb_silkscreen_graphic for its fill,
+ *   pcb_silkscreen_path for its outline
  */
 export class CollectGraphicsStage extends ConverterStage {
   step(): boolean {
@@ -658,6 +661,13 @@ export class CollectGraphicsStage extends ConverterStage {
     return area / 2
   }
 
+  // The outer ring of a Circuit JSON brep shape runs clockwise. A positive
+  // area means the points run counter-clockwise.
+  private getClockwiseRing(points: Array<{ x: number; y: number }>) {
+    if (this.calculatePolygonArea(points) > 0) return [...points].reverse()
+    return points
+  }
+
   private createGraphicPath(line: any, renderLayer: PcbRenderLayer) {
     if (!this.ctx.k2cMatPcb) return
 
@@ -800,6 +810,20 @@ export class CollectGraphicsStage extends ConverterStage {
       rect.width ??
       0.15
 
+    if (renderLayer?.endsWith("_silkscreen")) {
+      this.ctx.db.pcb_silkscreen_rect.insert({
+        pcb_component_id: "",
+        center: centerCJ,
+        width: widthKicad,
+        height: heightKicad,
+        layer,
+        stroke_width: strokeWidth,
+        is_filled: isFilled,
+        has_stroke: strokeWidth > 0,
+      })
+      return
+    }
+
     if (renderLayer?.endsWith("_fabrication_note")) {
       this.ctx.db.pcb_fabrication_note_rect.insert({
         pcb_component_id: "",
@@ -939,9 +963,14 @@ export class CollectGraphicsStage extends ConverterStage {
     // Check if this is a filled polygon on a copper layer
     const isFilled = poly._sxFill?.filled === true
     const isCopperLayer = renderLayer?.endsWith("_copper")
+    const isSilkscreenLayer = renderLayer?.endsWith("_silkscreen")
 
-    // Only create pcb_smtpad for filled polygons on copper layers
-    if (!isFilled && !renderLayer?.endsWith("_courtyard")) {
+    // An unfilled polygon is only imported on silkscreen and courtyard layers
+    if (
+      !isFilled &&
+      !isSilkscreenLayer &&
+      !renderLayer?.endsWith("_courtyard")
+    ) {
       return
     }
 
@@ -990,6 +1019,40 @@ export class CollectGraphicsStage extends ConverterStage {
       // Update stats
       if (this.ctx.stats) {
         this.ctx.stats.pads = (this.ctx.stats.pads || 0) + 1
+      }
+      return
+    }
+
+    if (isSilkscreenLayer) {
+      const layer = mapKicadLayerToVisibleLayer(poly._sxLayer)
+      const strokeWidth =
+        poly.stroke?.width ??
+        poly._sxStroke?._sxWidth?.value ??
+        poly.width ??
+        0.15
+
+      // KiCad draws the fill of a polygon and its outline separately: the
+      // fill when the polygon is filled, the outline when its stroke has a
+      // width.
+      if (isFilled) {
+        this.ctx.db.pcb_silkscreen_graphic.insert({
+          pcb_component_id: "",
+          layer,
+          shape: "brep",
+          brep_shape: {
+            outer_ring: { vertices: this.getClockwiseRing(transformedPoints) },
+            inner_rings: [],
+          },
+        })
+      }
+
+      if (strokeWidth > 0) {
+        this.ctx.db.pcb_silkscreen_path.insert({
+          pcb_component_id: "",
+          layer,
+          route: [...transformedPoints, transformedPoints[0]!],
+          stroke_width: strokeWidth,
+        })
       }
       return
     }
