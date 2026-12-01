@@ -136,13 +136,13 @@ test("repro14: compares Olimex bus geometry with KiCad's actual drawing", async 
   )
 }, 30_000)
 
-test.failing("repro14: retains all 50 Olimex buses and 44 signed bus entries", async () => {
+test("repro14: retains all 50 Olimex buses and 44 signed bus entries", async () => {
   const content = await readFixture()
   const { imported, converter } = await importSchematic(content)
   checkGraphics(imported, converter, content)
 })
 
-test.failing("repro14: preserves explicit strokes and all bus-entry directions", async () => {
+test("repro14: preserves explicit strokes and all bus-entry directions", async () => {
   const content = `(kicad_sch (version 20250114) (generator "eeschema")
     (paper "A4") (lib_symbols)
     (bus (pts (xy 10 10) (xy 30 10) (xy 30 30)) (stroke (width 0.6) (type dash)))
