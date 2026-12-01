@@ -1,0 +1,120 @@
+(kicad_pcb
+	(version 20241229)
+	(generator "pcbnew")
+	(generator_version "9.0")
+	(general
+		(thickness 1.6)
+	)
+	(paper "A4")
+	(layers
+		(0 "F.Cu" signal)
+		(2 "B.Cu" signal)
+		(5 "F.SilkS" user "F.Silkscreen")
+		(7 "B.SilkS" user "B.Silkscreen")
+		(25 "Edge.Cuts" user)
+	)
+	(setup
+		(pad_to_mask_clearance 0)
+	)
+	(net 0 "")
+	(gr_rect
+		(start 100 100)
+		(end 130 116)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(fill no)
+		(layer "Edge.Cuts")
+		(uuid "5b1f6c5e-0c1d-4a53-9a51-2f4f1d1e0001")
+	)
+	(gr_line
+		(start 102 108)
+		(end 113 108)
+		(stroke
+			(width 0.15)
+			(type default)
+		)
+		(layer "F.SilkS")
+		(uuid "5b1f6c5e-0c1d-4a53-9a51-2f4f1d1e0002")
+	)
+	(gr_rect
+		(start 102 102)
+		(end 106 106.5)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill yes)
+		(layer "F.SilkS")
+		(uuid "5b1f6c5e-0c1d-4a53-9a51-2f4f1d1e0003")
+	)
+	(gr_rect
+		(start 108 102)
+		(end 113 106.5)
+		(stroke
+			(width 0.2)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.SilkS")
+		(uuid "5b1f6c5e-0c1d-4a53-9a51-2f4f1d1e0004")
+	)
+	(gr_poly
+		(pts
+			(xy 102 111) (xy 109 111) (xy 109 109.5) (xy 113 112) (xy 109 114.5) (xy 109 113) (xy 102 113)
+		)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill yes)
+		(layer "F.SilkS")
+		(uuid "5b1f6c5e-0c1d-4a53-9a51-2f4f1d1e0005")
+	)
+	(gr_line
+		(start 117 108)
+		(end 128 108)
+		(stroke
+			(width 0.15)
+			(type default)
+		)
+		(layer "B.SilkS")
+		(uuid "5b1f6c5e-0c1d-4a53-9a51-2f4f1d1e0006")
+	)
+	(gr_rect
+		(start 124 102)
+		(end 128 106.5)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill yes)
+		(layer "B.SilkS")
+		(uuid "5b1f6c5e-0c1d-4a53-9a51-2f4f1d1e0007")
+	)
+	(gr_rect
+		(start 117 102)
+		(end 122 106.5)
+		(stroke
+			(width 0.2)
+			(type solid)
+		)
+		(fill no)
+		(layer "B.SilkS")
+		(uuid "5b1f6c5e-0c1d-4a53-9a51-2f4f1d1e0008")
+	)
+	(gr_poly
+		(pts
+			(xy 128 111) (xy 121 111) (xy 121 109.5) (xy 117 112) (xy 121 114.5) (xy 121 113) (xy 128 113)
+		)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill yes)
+		(layer "B.SilkS")
+		(uuid "5b1f6c5e-0c1d-4a53-9a51-2f4f1d1e0009")
+	)
+	(embedded_fonts no)
+)
