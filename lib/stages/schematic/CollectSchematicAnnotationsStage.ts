@@ -4,6 +4,8 @@ import type {
 } from "circuit-json"
 import type {
   At,
+  Bus,
+  BusEntry,
   GlobalLabel,
   Label,
   Polyline,
@@ -11,6 +13,7 @@ import type {
   SchematicRectangle,
   SchematicText,
   Sheet,
+  Stroke,
   TextEffects,
 } from "kicadts"
 import { applyToPoint } from "transformation-matrix"
@@ -23,6 +26,8 @@ const LOCAL_LABEL_COLOR = "rgb(15, 15, 15)"
 const SHEET_PIN_COLOR = "rgb(0, 100, 100)"
 const SHEET_FILE_COLOR = "rgb(132, 0, 0)"
 const NO_CONNECT_COLOR = "rgb(0, 0, 132)"
+const BUS_COLOR = "rgb(0, 0, 132)"
+const BUS_ENTRY_COLOR = "rgb(0, 150, 0)"
 
 type TextAnchor =
   | "top_left"
@@ -85,6 +90,10 @@ export class CollectSchematicAnnotationsStage extends ConverterStage {
     for (const polyline of kicadSch.polylines) {
       this.processPolyline(polyline)
     }
+    // A bus bundles multiple nets. Preserve its drawing without turning it
+    // or its entries into scalar electrical traces.
+    for (const bus of kicadSch.buses) this.processBus(bus)
+    for (const entry of kicadSch.busEntries) this.processBusEntry(entry)
     for (const arc of kicadSch.arcs) this.processArc(arc)
 
     this.finished = true
@@ -286,6 +295,53 @@ export class CollectSchematicAnnotationsStage extends ConverterStage {
       is_dashed: isDashed(polyline.stroke?.type),
       is_filled: isFilled,
       fill_color: isFilled ? GRAPHIC_COLOR : undefined,
+    })
+  }
+
+  private processBus(bus: Bus) {
+    const points =
+      bus.points?.points.flatMap((point) =>
+        "x" in point && "y" in point
+          ? [applyToPoint(this.ctx.k2cMatSch!, point)]
+          : [],
+      ) ?? []
+    this.insertBusPath(points, bus.stroke, BUS_COLOR, 0.3048)
+  }
+
+  private processBusEntry(entry: BusEntry) {
+    const at = entry.at
+    const size = entry.size
+    if (!at || !size) return
+
+    this.insertBusPath(
+      [
+        applyToPoint(this.ctx.k2cMatSch!, at),
+        applyToPoint(this.ctx.k2cMatSch!, {
+          x: at.x + size.x,
+          y: at.y + size.y,
+        }),
+      ],
+      entry.stroke,
+      BUS_ENTRY_COLOR,
+      0.1524,
+    )
+  }
+
+  private insertBusPath(
+    points: Point[],
+    stroke: Stroke | undefined,
+    color: string,
+    defaultWidth: number,
+  ) {
+    if (points.length < 2) return
+    this.ctx.db.schematic_path.insert({
+      points,
+      // KiCad uses 12 mil buses and 6 mil wire entries when width is zero.
+      stroke_width:
+        (stroke?.width || defaultWidth) * Math.abs(this.ctx.k2cMatSch!.a),
+      stroke_color: color,
+      is_dashed: isDashed(stroke?.type),
+      is_filled: false,
     })
   }
 
