@@ -26,24 +26,15 @@ const kicadSilkscreenShapes = [
   "top outline rectangle",
 ]
 
-// Both halves of the snapshot show the board with this much room around it.
-const boardMarginMm = 1
+// The board lies from (100, 100) to (130, 116) on the sheet, in mm. KiCad's
+// drawing keeps those coordinates and the import puts the middle of the board
+// at the origin. Both halves of the snapshot show the board with 1 mm of room
+// around it.
+const kicadBoardViewBox = "99 99 32 18"
+const importedBoardViewport = { minX: -16, maxX: 16, minY: -9, maxY: 9 }
 
 const svgContents = (svg: string) =>
   svg.replace(/^[\s\S]*?<svg\b[^>]*>/, "").replace(/<\/svg>\s*$/, "")
-
-function addMarginToViewBox(viewBox: string, margin: number) {
-  const [minX = 0, minY = 0, width = 0, height = 0] = viewBox
-    .split(/\s+/)
-    .map(Number)
-
-  return [
-    minX - margin,
-    minY - margin,
-    width + 2 * margin,
-    height + 2 * margin,
-  ].join(" ")
-}
 
 async function readFixture() {
   return Bun.file(new URL(`./${fixtureFileName}`, import.meta.url)).text()
@@ -57,11 +48,13 @@ async function importFixture() {
   return converter.getOutput()
 }
 
-async function drawBoardWithKicad() {
+// Draws the whole sheet, so the board is where the file puts it.
+async function drawSheetWithKicad() {
   const kicadSnapshot = await takeKicadSnapshot({
     kicadFileContent: await readFixture(),
     kicadFileType: "pcb",
     generatePng: false,
+    pcbSnapshotBounds: "circuit-json",
   })
   const kicadSvg = Object.values(kicadSnapshot.generatedFileContent)[0]
   if (!kicadSvg) throw new Error("Expected KiCad to draw the board")
@@ -87,22 +80,10 @@ function getSilkscreenShapes(circuitJson: CircuitJson) {
 
 test("repro16: snapshots the silkscreen rectangles and polygons of a board beside KiCad's own drawing", async () => {
   const imported = await importFixture()
-  const kicadSvg = await drawBoardWithKicad()
-  const kicadViewBox = kicadSvg.match(/viewBox="([^"]+)"/)?.[1]
-  if (!kicadViewBox) throw new Error("Missing native board viewBox")
+  const kicadSvg = await drawSheetWithKicad()
 
   const importedShapeCount = getSilkscreenShapes(imported).length
   const kicadShapeCount = kicadSilkscreenShapes.length
-
-  // KiCad's drawing is as large as the board, 30 mm x 16 mm, and the import
-  // puts the middle of the board at the origin.
-  const paddedKicadViewBox = addMarginToViewBox(kicadViewBox, boardMarginMm)
-  const importedViewport = {
-    minX: -15 - boardMarginMm,
-    maxX: 15 + boardMarginMm,
-    minY: -8 - boardMarginMm,
-    maxY: 8 + boardMarginMm,
-  }
 
   const panelWidth = 720
   const panelHeight = 405
@@ -114,14 +95,14 @@ test("repro16: snapshots the silkscreen rectangles and polygons of a board besid
     <text x="16" y="53" font-size="15">On F.SilkS (left half) and on B.SilkS (right half): a filled rectangle, an outline rectangle, a filled polygon and a line</text>
   </g>
   <rect x="0" y="72" width="${panelWidth}" height="${panelHeight}" fill="#000"/>
-  <svg x="0" y="72" width="${panelWidth}" height="${panelHeight}" viewBox="${paddedKicadViewBox}" preserveAspectRatio="xMidYMid meet">${svgContents(kicadSvg)}</svg>
+  <svg x="0" y="72" width="${panelWidth}" height="${panelHeight}" viewBox="${kicadBoardViewBox}" preserveAspectRatio="xMidYMid meet">${svgContents(kicadSvg)}</svg>
   <g transform="translate(${panelWidth} 72)">${convertCircuitJsonToPcbSvg(
     imported,
     {
       width: panelWidth,
       height: panelHeight,
       includeVersion: false,
-      viewport: importedViewport,
+      viewport: importedBoardViewport,
     },
   )}</g>
 </svg>`
