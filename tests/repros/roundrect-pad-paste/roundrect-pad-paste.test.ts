@@ -23,13 +23,13 @@ test("repro: roundrect pad paste keeps the pad's corner radius", () => {
   expect(pastes).toMatchInlineSnapshot(`
     [
       {
+        "corner_radius": 0.375,
         "height": 1.5,
         "layer": "top",
         "pcb_component_id": "pcb_component_0",
         "pcb_smtpad_id": "pcb_smtpad_0",
         "pcb_solder_paste_id": "pcb_solder_paste_0",
-        "radius": 0.375,
-        "shape": "pill",
+        "shape": "rect",
         "type": "pcb_solder_paste",
         "width": 2,
         "x": -1,
@@ -37,13 +37,13 @@ test("repro: roundrect pad paste keeps the pad's corner radius", () => {
       },
       {
         "ccw_rotation": 30,
+        "corner_radius": 0.375,
         "height": 1.5,
         "layer": "top",
         "pcb_component_id": "pcb_component_0",
         "pcb_smtpad_id": "pcb_smtpad_1",
         "pcb_solder_paste_id": "pcb_solder_paste_1",
-        "radius": 0.375,
-        "shape": "rotated_pill",
+        "shape": "rotated_rect",
         "type": "pcb_solder_paste",
         "width": 2,
         "x": 1,

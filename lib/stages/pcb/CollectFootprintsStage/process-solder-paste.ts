@@ -61,11 +61,12 @@ export function processSolderPaste({
   const height = Math.max(0, size.height + 2 * marginY)
   if (width === 0 || height === 0) return
 
-  let radius: number | undefined
+  let pillRadius: number | undefined
+  let cornerRadius: number | undefined
   if (pad.shape === "oval") {
-    radius = Math.min(width, height) / 2
+    pillRadius = Math.min(width, height) / 2
   } else if (pad.shape === "roundrect") {
-    radius = Math.max(
+    cornerRadius = Math.max(
       0,
       Math.min(
         Math.min(size.width, size.height) * (pad.roundrectRatio ?? 0) +
@@ -96,16 +97,27 @@ export function processSolderPaste({
         shape: "circle",
         radius: diameter / 2,
       }
+    } else if (pillRadius !== undefined) {
+      aperture = {
+        ...base,
+        ...getPadShape({
+          shape: "pill",
+          width,
+          height,
+          radius: pillRadius,
+          ccwRotationDegrees: pad.at?.angle,
+        }),
+      }
     } else {
       aperture = {
         ...base,
         ...getPadShape({
-          shape: radius === undefined ? "rect" : "pill",
+          shape: "rect",
           width,
           height,
-          radius,
           ccwRotationDegrees: pad.at?.angle,
         }),
+        ...(cornerRadius ? { corner_radius: cornerRadius } : {}),
       }
     }
     ctx.db.pcb_solder_paste.insert(aperture)
