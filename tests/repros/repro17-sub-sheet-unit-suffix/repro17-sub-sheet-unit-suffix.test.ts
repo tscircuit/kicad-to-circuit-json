@@ -105,7 +105,7 @@ test("repro17: snapshots the Reference text of multi-unit symbols on a sub-sheet
   await expect(snapshot).toMatchSvgSnapshot(import.meta.path, "reference-text")
 }, 30_000)
 
-test.failing("repro17: writes the unit of a multi-unit symbol behind its Reference on a sub-sheet", async () => {
+test("repro17: writes the unit of a multi-unit symbol behind its Reference on a sub-sheet", async () => {
   const imported = await importSubSheet()
 
   expect(getReferenceTexts(imported)).toEqual(kicadReferenceTexts)

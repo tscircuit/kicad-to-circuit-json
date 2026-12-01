@@ -15,7 +15,7 @@ import {
   getPinsForSymbolInstance,
 } from "./emitKicadSymbolGeometry"
 import { getSymbolFieldTextPlacement } from "./utils/getSymbolFieldTextPlacement"
-import { getSymbolRootSheetInstance } from "./utils/getSymbolRootSheetInstance"
+import { getSymbolSheetInstance } from "./utils/getSymbolSheetInstance"
 import { getSymbolUnitSuffix } from "./utils/getSymbolUnitSuffix"
 import { inferSymbolName } from "./utils/inferSymbolName"
 
@@ -49,10 +49,14 @@ export class CollectLibrarySymbolsStage extends ConverterStage {
   }
 
   private processSymbol(symbol: SchematicSymbol) {
-    if (!this.ctx.k2cMatSch) return
+    if (!this.ctx.kicadSch || !this.ctx.k2cMatSch) return
+
+    // KiCad draws the Reference of a symbol, the unit behind it and the body
+    // of that unit from one instance of the symbol.
+    const sheetInstance = getSymbolSheetInstance(this.ctx.kicadSch, symbol)
 
     // Get symbol properties
-    const reference = this.getProperty(symbol, "Reference") || "U?"
+    const reference = sheetInstance.reference || "U?"
     const value = this.getProperty(symbol, "Value") || ""
     const libId = symbol.libraryId || ""
 
@@ -100,6 +104,7 @@ export class CollectLibrarySymbolsStage extends ConverterStage {
       this.createPorts(
         symbol,
         libSymbol,
+        sheetInstance.unit,
         sourceComponent.source_component_id,
         componentId,
         cjPos,
@@ -107,6 +112,7 @@ export class CollectLibrarySymbolsStage extends ConverterStage {
       const geometry = emitKicadSymbolGeometry({
         ctx: this.ctx,
         instance: symbol,
+        unit: sheetInstance.unit,
         librarySymbol: libSymbol,
         schematicComponentId: componentId,
         componentCenter: cjPos,
@@ -115,7 +121,13 @@ export class CollectLibrarySymbolsStage extends ConverterStage {
         size: geometry.size,
       })
     }
-    this.createPropertyTexts(symbol, libSymbol)
+
+    const unitSuffix = getSymbolUnitSuffix({
+      librarySymbol: libSymbol,
+      sheetInstance,
+      kicadProject: this.ctx.kicadProject,
+    })
+    this.createPropertyTexts(symbol, reference + unitSuffix)
 
     // Update stats
     if (this.ctx.stats) {
@@ -145,12 +157,13 @@ export class CollectLibrarySymbolsStage extends ConverterStage {
   private createPorts(
     symbol: SchematicSymbol,
     libSymbol: SchematicSymbol,
+    unit: number,
     sourceComponentId: string,
     componentId: string,
     componentCenter: { x: number; y: number },
   ) {
     if (!this.ctx.k2cMatSch) return
-    const allPins = getPinsForSymbolInstance(libSymbol, symbol)
+    const allPins = getPinsForSymbolInstance(libSymbol, symbol, unit)
 
     if (allPins.length === 0) return
 
@@ -223,17 +236,8 @@ export class CollectLibrarySymbolsStage extends ConverterStage {
     return vector.y >= 0 ? "up" : "down"
   }
 
-  private createPropertyTexts(
-    symbol: SchematicSymbol,
-    libSymbol: SchematicSymbol | undefined,
-  ) {
-    if (!this.ctx.kicadSch || !this.ctx.k2cMatSch) return
-
-    const unitSuffix = getSymbolUnitSuffix({
-      librarySymbol: libSymbol,
-      sheetInstance: getSymbolRootSheetInstance(this.ctx.kicadSch, symbol),
-      kicadProject: this.ctx.kicadProject,
-    })
+  private createPropertyTexts(symbol: SchematicSymbol, referenceText: string) {
+    if (!this.ctx.k2cMatSch) return
 
     for (const property of symbol.properties) {
       if (
@@ -246,7 +250,7 @@ export class CollectLibrarySymbolsStage extends ConverterStage {
       }
 
       let text = property.value
-      if (property.key === "Reference") text += unitSuffix
+      if (property.key === "Reference") text = referenceText
 
       const fontSize = property.effects?.font?.size
       this.ctx.db.schematic_text.insert({
