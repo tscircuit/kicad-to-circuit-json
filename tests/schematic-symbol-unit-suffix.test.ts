@@ -8,13 +8,13 @@ import { getSymbolUnitSuffix } from "../lib/stages/schematic/utils/getSymbolUnit
 // of its file, where kicad-cli leaves the unit out.
 
 const schematicUuid = "aaaaaaaa-0000-4000-8000-000000000000"
-const projectUuid = "cccccccc-0000-4000-8000-000000000000"
-const firstSheetOfProject = `/${projectUuid}/dddddddd-0000-4000-8000-000000000001`
-const secondSheetOfProject = `/${projectUuid}/dddddddd-0000-4000-8000-000000000002`
+const projectRootSheetUuid = "cccccccc-0000-4000-8000-000000000000"
+const firstSheetOfProject = `/${projectRootSheetUuid}/dddddddd-0000-4000-8000-000000000001`
+const secondSheetOfProject = `/${projectRootSheetUuid}/dddddddd-0000-4000-8000-000000000002`
 
 // test:Quad has four units and test:Single has one. Every symbol lists its
-// own instances, as KiCad 7 and later write them. The Reference and unit a
-// symbol has itself are U9 and 1, which none of its instances has.
+// own instances, as KiCad 7 and later write them. The Reference a symbol has
+// itself, U9, and its own unit are ones that none of its instances has.
 const schematic = parseKicadSch(`(kicad_sch
   (version 20260101)
   (uuid "${schematicUuid}")
