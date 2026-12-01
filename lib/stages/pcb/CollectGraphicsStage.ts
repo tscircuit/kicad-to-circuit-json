@@ -963,12 +963,11 @@ export class CollectGraphicsStage extends ConverterStage {
     // Check if this is a filled polygon on a copper layer
     const isFilled = poly._sxFill?.filled === true
     const isCopperLayer = renderLayer?.endsWith("_copper")
-    const isSilkscreenLayer = renderLayer?.endsWith("_silkscreen")
 
     // An unfilled polygon is only imported on silkscreen and courtyard layers
     if (
       !isFilled &&
-      !isSilkscreenLayer &&
+      !renderLayer?.endsWith("_silkscreen") &&
       !renderLayer?.endsWith("_courtyard")
     ) {
       return
@@ -1023,7 +1022,7 @@ export class CollectGraphicsStage extends ConverterStage {
       return
     }
 
-    if (isSilkscreenLayer) {
+    if (renderLayer?.endsWith("_silkscreen")) {
       const layer = mapKicadLayerToVisibleLayer(poly._sxLayer)
       const strokeWidth =
         poly.stroke?.width ??
@@ -1047,11 +1046,12 @@ export class CollectGraphicsStage extends ConverterStage {
       }
 
       if (strokeWidth > 0) {
-        this.ctx.db.pcb_silkscreen_path.insert({
-          pcb_component_id: "",
+        this.insertRouteGraphic({
           layer,
+          renderLayer,
+          pcbComponentId: "",
           route: [...transformedPoints, transformedPoints[0]!],
-          stroke_width: strokeWidth,
+          strokeWidth,
         })
       }
       return
