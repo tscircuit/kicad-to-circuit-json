@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { parseKicadSch } from "kicadts"
+import { getApplicableSymbolParts } from "../lib/stages/schematic/emitKicadSymbolGeometry"
 import { getSymbolSheetInstance } from "../lib/stages/schematic/utils/getSymbolSheetInstance"
 import { getSymbolUnitSuffix } from "../lib/stages/schematic/utils/getSymbolUnitSuffix"
 
@@ -167,6 +168,15 @@ test("a symbol without instances is drawn from its own Reference and unit", () =
     reference: "U9",
     unit: 1,
   })
+})
+
+test("a symbol is drawn with the body of the unit of its instance", () => {
+  const drawnParts = getApplicableSymbolParts(quadGate, symbolOnRootSheet, 2)
+
+  expect(drawnParts.map((symbolPart) => symbolPart.libraryId)).toEqual([
+    "test:Quad",
+    "Quad_2_1",
+  ])
 })
 
 test("the uuids of a sheet path are compared without regard to case", () => {

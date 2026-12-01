@@ -1,4 +1,9 @@
-import type { KicadSch, SchematicSymbol } from "kicadts"
+import type {
+  KicadSch,
+  LegacySymbolInstancePath,
+  SchematicSymbol,
+  SymbolInstancePath,
+} from "kicadts"
 
 // Since this file format version every symbol lists its own instances. Older
 // files (KiCad 6) list the instances of all symbols at the end of the root
@@ -13,11 +18,7 @@ export interface SymbolSheetInstance {
   unit: number
 }
 
-interface InstancePath {
-  value: string
-  reference?: string
-  unit?: number
-}
+type InstancePath = SymbolInstancePath | LegacySymbolInstancePath
 
 function findInstancePathOfSheet(
   instancePaths: InstancePath[],
