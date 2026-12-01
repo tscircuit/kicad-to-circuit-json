@@ -51,9 +51,12 @@ beforeAll(async () => {
       .getOutput()
       .filter((element) => element.type === "pcb_solder_paste")
       .map((aperture) => {
-        if (aperture.shape !== "pill")
+        // Oval pads import as pills, roundrect pads as rects with a corner radius.
+        if (aperture.shape !== "pill" && aperture.shape !== "rect")
           throw new Error("Expected USB1046 rounded stencil openings")
-        return `<rect x="${aperture.x - aperture.width / 2}" y="${aperture.y - aperture.height / 2}" width="${aperture.width}" height="${aperture.height}" rx="${aperture.radius}"/>`
+        const cornerRadius =
+          aperture.shape === "pill" ? aperture.radius : aperture.corner_radius
+        return `<rect x="${aperture.x - aperture.width / 2}" y="${aperture.y - aperture.height / 2}" width="${aperture.width}" height="${aperture.height}" rx="${cornerRadius}"/>`
       })
       .join("")
     const convertedSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="500" viewBox="-12.5 -11 25 20.5"><g fill="#696969" transform="scale(1,-1)">${apertures}</g></svg>`
