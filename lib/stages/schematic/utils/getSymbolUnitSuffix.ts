@@ -1,7 +1,7 @@
 import type { SchematicSymbol } from "kicadts"
 import type { KicadProject } from "../../../types"
 import { getSymbolUnitCount } from "../emitKicadSymbolGeometry"
-import type { SymbolSheetInstance } from "./getSymbolRootSheetInstance"
+import type { SymbolSheetInstance } from "./getSymbolSheetInstance"
 
 function charCode(character: string): number {
   return character.charCodeAt(0)
@@ -49,8 +49,8 @@ function getUnitLetters(unit: number, firstLetterCode: number): string {
 /**
  * KiCad draws the Reference of a symbol that has more than one unit with its
  * unit behind it: the four gates of U2 are U2A, U2B, U2C and U2D. The unit
- * comes from the instance of the symbol on the sheet being drawn. A symbol
- * with a single unit, or without an instance on that sheet, gets nothing.
+ * comes from the instance the symbol is drawn from. A symbol with a single
+ * unit gets nothing.
  *
  * The project decides how the unit is written (Schematic Setup > Formatting >
  * Symbol unit notation). subpart_first_id is the character code of the first
@@ -63,11 +63,11 @@ export function getSymbolUnitSuffix({
   kicadProject,
 }: {
   librarySymbol: SchematicSymbol | undefined
-  sheetInstance: SymbolSheetInstance | undefined
+  sheetInstance: SymbolSheetInstance
   kicadProject: KicadProject | undefined
 }): string {
   if (!librarySymbol || getSymbolUnitCount(librarySymbol) <= 1) return ""
-  if (!sheetInstance || sheetInstance.unit < 1) return ""
+  if (sheetInstance.unit < 1) return ""
 
   const unitNotation = kicadProject?.schematic
   const firstUnitId = getCharCodeSetting(
