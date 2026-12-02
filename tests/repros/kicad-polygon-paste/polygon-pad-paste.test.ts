@@ -35,7 +35,7 @@ test("fixture has five copper pads and no paste on pads 4 and 5", () => {
   expect(pasteForPad(pads[4]!)).toHaveLength(0)
 })
 
-test.failing("chamfered and custom pads keep their declared paste openings", () => {
+test("chamfered and custom pads keep their declared paste openings", () => {
   expect(pads.map((pad) => pasteForPad(pad).length)).toEqual([1, 1, 1, 0, 0])
   expect(paste).toHaveLength(3)
   for (const pad of pads.slice(1, 3)) {

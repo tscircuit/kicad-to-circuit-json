@@ -182,9 +182,9 @@ export function processPad({
   }
 
   const isSurfacePad = padType === "smd" || padType === "connect"
-  let pcbSmtPadId: string | undefined
+  let pcbSmtPadIds: string[] = []
   if (isSurfacePad && copperLayers.length > 0) {
-    pcbSmtPadId = createSmdPad({
+    pcbSmtPadIds = createSmdPad({
       ctx,
       pad,
       componentId,
@@ -204,7 +204,8 @@ export function processPad({
     componentId,
     position: globalPos,
     hasCopper: copperLayers.length > 0,
-    pcbSmtPadId,
+    pcbSmtPadIds,
+    padKicadPos,
   })
   if (isSurfacePad) return
 
@@ -259,7 +260,7 @@ export function createSmdPad({
   sourcePortId?: string
   padKicadPos: { x: number; y: number }
   customPrimitiveKicadRotationDegrees?: number
-}): string | undefined {
+}): string[] {
   const layers = pad.layers || []
   const layer = determineLayerFromLayers(layers)
 
@@ -294,10 +295,16 @@ export function createSmdPad({
     }
     const insertedPad = ctx.db.pcb_smtpad.insert(smtpad)
     if (ctx.stats) ctx.stats.pads = (ctx.stats.pads || 0) + 1
-    return insertedPad.pcb_smtpad_id
+    return [insertedPad.pcb_smtpad_id]
   }
 
   if (shape === "custom") {
+    const ids: string[] = []
+    const insertCustomPad = (element: PcbSmtPad) => {
+      const inserted = ctx.db.pcb_smtpad.insert(element)
+      ids.push(inserted.pcb_smtpad_id)
+      return inserted
+    }
     const primitives = pad.primitives?.graphics ?? []
 
     // List of primitives already processed (to avoid duplicates if we add more types)
@@ -361,7 +368,7 @@ export function createSmdPad({
             points: points,
           } as PcbSmtPadPolygonWithContours
 
-          const insertedPad = ctx.db.pcb_smtpad.insert(smtpad)
+          const insertedPad = insertCustomPad(smtpad)
           if (polygonContours.length > 1) {
             attachPadPolygonContours(
               insertedPad as PcbSmtPadPolygon,
@@ -412,7 +419,7 @@ export function createSmdPad({
           radius: radius,
         } as PcbSmtPadCircle
 
-        ctx.db.pcb_smtpad.insert(smtpad)
+        insertCustomPad(smtpad)
         primitivesProcessed++
       }
     }
@@ -470,7 +477,7 @@ export function createSmdPad({
 
     if (!anchorIsPlaceholder && anchorExtendsBeyondPrimitives) {
       if (anchorShape === "circle") {
-        ctx.db.pcb_smtpad.insert({
+        insertCustomPad({
           type: "pcb_smtpad",
           shape: "circle",
           pcb_component_id: componentId,
@@ -485,7 +492,7 @@ export function createSmdPad({
           radius: Math.max(size.x, size.y) / 2,
         } as PcbSmtPadCircle)
       } else if (anchorCcwRotation !== 0) {
-        ctx.db.pcb_smtpad.insert({
+        insertCustomPad({
           type: "pcb_smtpad",
           shape: "rotated_rect",
           pcb_component_id: componentId,
@@ -500,7 +507,7 @@ export function createSmdPad({
           ccw_rotation: anchorCcwRotation,
         } as PcbSmtPadRotatedRect)
       } else {
-        ctx.db.pcb_smtpad.insert({
+        insertCustomPad({
           type: "pcb_smtpad",
           shape: "rect",
           pcb_component_id: componentId,
@@ -522,7 +529,7 @@ export function createSmdPad({
         (ctx.stats.pads || 0) + primitivesProcessed + anchorEmitted
     }
     // Custom pads are fully handled here (anchor + primitives).
-    return
+    return ids
   }
 
   let pcbSmtPadId: string
@@ -561,7 +568,7 @@ export function createSmdPad({
       ...geometry,
     }
     pcbSmtPadId = ctx.db.pcb_smtpad.insert(smtpad).pcb_smtpad_id
-    if (geometry.shape === "rotated_pill") return pcbSmtPadId
+    if (geometry.shape === "rotated_pill") return [pcbSmtPadId]
   } else {
     let rectangleSize = size
     if (shape === "trapezoid") {
@@ -609,7 +616,7 @@ export function createSmdPad({
   if (ctx.stats) {
     ctx.stats.pads = (ctx.stats.pads || 0) + 1
   }
-  return pcbSmtPadId
+  return [pcbSmtPadId]
 }
 
 /**
