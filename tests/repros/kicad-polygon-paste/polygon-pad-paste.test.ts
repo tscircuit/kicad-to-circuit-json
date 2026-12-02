@@ -51,13 +51,7 @@ test.failing("chamfered and custom pads keep their declared paste openings", () 
 // Render actual converted geometry, with copper outlines behind the stencil.
 // Normalize each pad to its copper bounds to avoid viewport/placement noise.
 test("polygon pad stencil SVG snapshot", () => {
-  const labels = [
-    "1 Rect",
-    "2 Chamfer",
-    "3 Custom",
-    "4 No paste",
-    "5 No paste",
-  ]
+  const labels = ["1 Rect", "2 Chamfer", "3 Custom", "4 No paste", "5 No paste"]
   const rectPoints = (x: number, y: number, width: number, height: number) => [
     { x: x - width / 2, y: y - height / 2 },
     { x: x + width / 2, y: y - height / 2 },
@@ -102,6 +96,9 @@ test("polygon pad stencil SVG snapshot", () => {
   })
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="204" viewBox="0 0 720 204"><rect width="720" height="204" fill="#171b22"/><g fill="#eee" font-family="sans-serif" font-size="13">${panels.join("")}<text x="360" y="192" text-anchor="middle">Copper: red outline | F.Paste: gray fill</text></g></svg>`
   expect(svg).toBe(
-    readFileSync(new URL("./polygon-pad-paste.snap.svg", import.meta.url), "utf8").trim(),
+    readFileSync(
+      new URL("./polygon-pad-paste.snap.svg", import.meta.url),
+      "utf8",
+    ).trim(),
   )
 })
