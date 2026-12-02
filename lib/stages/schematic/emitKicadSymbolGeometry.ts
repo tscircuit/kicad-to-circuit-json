@@ -53,9 +53,16 @@ type ShapeChild = {
 type SymbolGeometryParams = {
   ctx: ConverterContext
   instance: SchematicSymbol
+  unit: number
   librarySymbol: SchematicSymbol
   schematicComponentId: string
   componentCenter: Point
+}
+
+type SymbolPartsParams = {
+  librarySymbol: SchematicSymbol
+  instance: SchematicSymbol
+  unit: number
 }
 
 type SymbolGeometryResult = {
@@ -92,11 +99,16 @@ export const getSymbolUnitCount = (librarySymbol: SchematicSymbol): number =>
     ),
   )
 
-export const getApplicableSymbolParts = (
-  librarySymbol: SchematicSymbol,
-  instance: SchematicSymbol,
-): SchematicSymbol[] => {
-  const unit = instance.unit ?? 1
+/**
+ * The parts of a library symbol that are drawn for a placed symbol. The unit
+ * is the one of the instance the symbol is drawn from, which need not be the
+ * unit the symbol itself has in the file.
+ */
+export const getApplicableSymbolParts = ({
+  librarySymbol,
+  instance,
+  unit,
+}: SymbolPartsParams): SchematicSymbol[] => {
   const bodyStyle = instance.bodyStyle ?? 1
   const applicableSubSymbols = librarySymbol.subSymbols.filter((subSymbol) => {
     const subSymbolPart = getSubSymbolUnitAndBodyStyle(subSymbol)
@@ -111,11 +123,12 @@ export const getApplicableSymbolParts = (
   return [librarySymbol, ...applicableSubSymbols]
 }
 
-export const getPinsForSymbolInstance = (
-  librarySymbol: SchematicSymbol,
-  instance: SchematicSymbol,
-): SymbolPin[] =>
-  getApplicableSymbolParts(librarySymbol, instance).flatMap(
+export const getPinsForSymbolInstance = ({
+  librarySymbol,
+  instance,
+  unit,
+}: SymbolPartsParams): SymbolPin[] =>
+  getApplicableSymbolParts({ librarySymbol, instance, unit }).flatMap(
     (symbolPart) => symbolPart.pins,
   )
 
@@ -151,13 +164,18 @@ export const createSymbolTransform = (
 export const emitKicadSymbolGeometry = ({
   ctx,
   instance,
+  unit,
   librarySymbol,
   schematicComponentId,
   componentCenter,
 }: SymbolGeometryParams): SymbolGeometryResult => {
   if (!ctx.k2cMatSch) return { size: { width: 1, height: 1 } }
 
-  const symbolParts = getApplicableSymbolParts(librarySymbol, instance)
+  const symbolParts = getApplicableSymbolParts({
+    librarySymbol,
+    instance,
+    unit,
+  })
   const scaleFactor = Math.abs(ctx.k2cMatSch.a || 1 / 15)
   const transform = createSymbolTransform(
     instance,
