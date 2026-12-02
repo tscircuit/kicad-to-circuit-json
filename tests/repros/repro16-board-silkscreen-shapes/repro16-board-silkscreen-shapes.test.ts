@@ -112,7 +112,7 @@ test("repro16: snapshots the silkscreen rectangles and polygons of a board besid
   )
 }, 30_000)
 
-test.failing("repro16: imports the rectangles and polygons drawn on the silkscreen of a board", async () => {
+test("repro16: imports the rectangles and polygons drawn on the silkscreen of a board", async () => {
   const imported = await importFixture()
 
   expect(getSilkscreenShapes(imported)).toEqual(kicadSilkscreenShapes)
