@@ -44,6 +44,7 @@ import {
   parseKicadOverlineText,
 } from "../../utils/parse-kicad-overline-text"
 
+import { getSchematicFontSize } from "../schematic/utils/getSchematicFontSize"
 import { rotationToDirection } from "../schematic/utils/rotationToDirection"
 import {
   inferSourceComponentFtype,
@@ -494,7 +495,13 @@ export class CollectSymbolLibrarySymbolsStage extends ConverterStage {
         schematic_component_id: schematicComponentId,
         schematic_symbol_id: schematicSymbolId,
         text: text.value,
-        font_size: Math.max(0.1, this.getFontSize(text.effects) * scale),
+        font_size: Math.max(
+          0.1,
+          getSchematicFontSize({
+            kicadTextSize: this.getKicadTextSize(text.effects),
+            scaleFactor: scale,
+          }),
+        ),
         position: applyToPoint(transform, text.at ?? { x: 0, y: 0 }),
         rotation: -(text.at?.angle ?? 0),
         anchor: "center",
@@ -522,7 +529,13 @@ export class CollectSymbolLibrarySymbolsStage extends ConverterStage {
         schematic_component_id: schematicComponentId,
         schematic_symbol_id: schematicSymbolId,
         text: property.value,
-        font_size: Math.max(0.1, this.getFontSize(property.effects) * scale),
+        font_size: Math.max(
+          0.1,
+          getSchematicFontSize({
+            kicadTextSize: this.getKicadTextSize(property.effects),
+            scaleFactor: scale,
+          }),
+        ),
         position: applyToPoint(transform, property.at ?? { x: 0, y: 0 }),
         rotation: -(property.at?.angle ?? 0),
         anchor: this.getTextAnchor(property.effects?.justify?.horizontal),
@@ -641,7 +654,7 @@ export class CollectSymbolLibrarySymbolsStage extends ConverterStage {
     return null
   }
 
-  private getFontSize(
+  private getKicadTextSize(
     effects:
       | { font?: { size?: { height: number; width: number } } }
       | undefined,

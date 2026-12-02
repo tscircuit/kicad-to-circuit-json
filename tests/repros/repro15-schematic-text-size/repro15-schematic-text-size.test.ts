@@ -136,7 +136,7 @@ test("repro15: snapshots schematic text beside KiCad's own drawing", async () =>
   await expect(snapshot).toMatchSvgSnapshot(import.meta.path, "text-size")
 }, 30_000)
 
-test.failing("repro15: imports schematic text at the font size KiCad draws it with", async () => {
+test("repro15: imports schematic text at the font size KiCad draws it with", async () => {
   const { importedFontSizes } = await importFixture()
 
   expect(importedFontSizes).toEqual(kicadFontSizes)

@@ -25,6 +25,7 @@ import {
 import type { ConverterContext } from "../../types"
 import { parseKicadOverlineText } from "../../utils/parse-kicad-overline-text"
 import { getPinTextPlacements } from "./utils/getPinTextPlacements"
+import { getSchematicFontSize } from "./utils/getSchematicFontSize"
 
 const SYMBOL_STROKE_COLOR = "rgb(132, 0, 0)"
 const SYMBOL_FILL_COLOR = "rgb(255, 255, 194)"
@@ -483,7 +484,13 @@ const emitSymbolText = (params: {
 
   ctx.db.schematic_text.insert({
     text: text.value,
-    font_size: Math.max(0.05, getFontSize(text.effects) * scaleFactor),
+    font_size: Math.max(
+      0.05,
+      getSchematicFontSize({
+        kicadTextSize: getKicadTextSize(text.effects),
+        scaleFactor,
+      }),
+    ),
     position: applyToPoint(transform, text.at ?? { x: 0, y: 0 }),
     rotation: -(text.at?.angle ?? 0),
     anchor: "center",
@@ -530,7 +537,10 @@ const emitPinTexts = (params: {
       text: pinNumber,
       font_size: Math.max(
         0.05,
-        getFontSize(pin._sxNumber?.effects) * scaleFactor,
+        getSchematicFontSize({
+          kicadTextSize: getKicadTextSize(pin._sxNumber?.effects),
+          scaleFactor,
+        }),
       ),
       ...placements.number,
       color: SYMBOL_STROKE_COLOR,
@@ -544,7 +554,10 @@ const emitPinTexts = (params: {
       text_parts: pinNameLabel.textParts,
       font_size: Math.max(
         0.05,
-        getFontSize(pin._sxName?.effects) * scaleFactor,
+        getSchematicFontSize({
+          kicadTextSize: getKicadTextSize(pin._sxName?.effects),
+          scaleFactor,
+        }),
       ),
       ...placements.name,
       color: "rgb(0, 100, 100)",
@@ -633,7 +646,7 @@ const toStrokeWidth = (
   return Math.max(0.01, width * scaleFactor)
 }
 
-const getFontSize = (
+const getKicadTextSize = (
   effects: { font?: { size?: { height: number; width: number } } } | undefined,
 ): number => {
   const size = effects?.font?.size

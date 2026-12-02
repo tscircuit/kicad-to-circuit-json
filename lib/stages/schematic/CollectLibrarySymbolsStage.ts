@@ -14,6 +14,7 @@ import {
   emitKicadSymbolGeometry,
   getPinsForSymbolInstance,
 } from "./emitKicadSymbolGeometry"
+import { getSchematicFontSize } from "./utils/getSchematicFontSize"
 import { getSymbolFieldTextPlacement } from "./utils/getSymbolFieldTextPlacement"
 import { getSymbolSheetInstance } from "./utils/getSymbolSheetInstance"
 import { getSymbolUnitSuffix } from "./utils/getSymbolUnitSuffix"
@@ -263,13 +264,18 @@ export class CollectLibrarySymbolsStage extends ConverterStage {
       let text = property.value
       if (property.key === "Reference") text = referenceText
 
-      const fontSize = property.effects?.font?.size
+      const textSize = property.effects?.font?.size
       this.ctx.db.schematic_text.insert({
         text,
         font_size: Math.max(
           0.05,
-          Math.max(fontSize?.height ?? 1.27, fontSize?.width ?? 1.27) *
-            Math.abs(this.ctx.k2cMatSch.a),
+          getSchematicFontSize({
+            kicadTextSize: Math.max(
+              textSize?.height ?? 1.27,
+              textSize?.width ?? 1.27,
+            ),
+            scaleFactor: Math.abs(this.ctx.k2cMatSch.a),
+          }),
         ),
         position: applyToPoint(
           this.ctx.k2cMatSch,

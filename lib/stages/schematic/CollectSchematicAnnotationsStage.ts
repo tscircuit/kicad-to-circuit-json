@@ -19,6 +19,7 @@ import type {
 import { applyToPoint } from "transformation-matrix"
 import { ConverterStage } from "../../types"
 import { parseKicadOverlineText } from "../../utils/parse-kicad-overline-text"
+import { getSchematicFontSize } from "./utils/getSchematicFontSize"
 
 const GRAPHIC_COLOR = "rgb(0, 0, 132)"
 const TEXT_COLOR = "rgb(0, 0, 132)"
@@ -119,9 +120,10 @@ export class CollectSchematicAnnotationsStage extends ConverterStage {
     const sourceNetId = this.getOrCreateSourceNetId(text)
 
     const position = applyToPoint(this.ctx.k2cMatSch, label.at)
-    const height = label.effects?.font?.size?.height ?? 0
-    // KiCad's stroke font specifies cap height. Its SVG plotter uses a 4/3 em.
-    const fontSize = ((height * 4) / 3) * Math.abs(this.ctx.k2cMatSch.a)
+    const fontSize = getSchematicFontSize({
+      kicadTextSize: label.effects?.font?.size?.height ?? 0,
+      scaleFactor: Math.abs(this.ctx.k2cMatSch.a),
+    })
     this.ctx.db.schematic_net_label.insert({
       source_net_id: sourceNetId,
       center: position,
@@ -190,10 +192,10 @@ export class CollectSchematicAnnotationsStage extends ConverterStage {
 
     for (const pin of sheet.pins) {
       if (!pin.position || !pin.name || pin.effects?.hiddenText) continue
-      const fontSize = getFontSize(pin.effects)
+      const textSize = getKicadTextSize(pin.effects)
       const angleRadians = ((pin.position.angle ?? 0) * Math.PI) / 180
       const position = applyToPoint(this.ctx.k2cMatSch, pin.position)
-      const inset = fontSize * Math.abs(this.ctx.k2cMatSch.a) * 1.2
+      const inset = textSize * Math.abs(this.ctx.k2cMatSch.a) * 1.2
       const pinTextPosition = {
         x: position.x - Math.cos(angleRadians) * inset,
         y: position.y + Math.sin(angleRadians) * inset,
@@ -203,8 +205,8 @@ export class CollectSchematicAnnotationsStage extends ConverterStage {
         y: Math.sin(angleRadians),
       }
       const perpendicular = { x: -inward.y, y: inward.x }
-      const halfMarkerHeight = fontSize * Math.abs(this.ctx.k2cMatSch.a) * 0.5
-      const markerDepth = fontSize * Math.abs(this.ctx.k2cMatSch.a) * (5 / 6)
+      const halfMarkerHeight = textSize * Math.abs(this.ctx.k2cMatSch.a) * 0.5
+      const markerDepth = textSize * Math.abs(this.ctx.k2cMatSch.a) * (5 / 6)
       this.ctx.db.schematic_path.insert({
         points: [
           {
@@ -385,7 +387,10 @@ export class CollectSchematicAnnotationsStage extends ConverterStage {
       text_parts: label.textParts,
       font_size: Math.max(
         0.05,
-        getFontSize(effects) * Math.abs(this.ctx.k2cMatSch.a),
+        getSchematicFontSize({
+          kicadTextSize: getKicadTextSize(effects),
+          scaleFactor: Math.abs(this.ctx.k2cMatSch.a),
+        }),
       ),
       position: options.position ?? applyToPoint(this.ctx.k2cMatSch, at),
       rotation: normalizeReadableRotation(-(at.angle ?? 0)),
@@ -431,7 +436,7 @@ const getTextAnchor = (effects: TextEffects | undefined): TextAnchor => {
   return `${vertical}_${horizontal}` as TextAnchor
 }
 
-const getFontSize = (effects: TextEffects | undefined): number => {
+const getKicadTextSize = (effects: TextEffects | undefined): number => {
   const rawSize = effects?.font?.size as
     | { height: number; width: number }
     | Array<{ height: number; width: number }>
