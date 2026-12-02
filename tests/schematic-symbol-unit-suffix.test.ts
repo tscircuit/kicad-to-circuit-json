@@ -171,7 +171,11 @@ test("a symbol without instances is drawn from its own Reference and unit", () =
 })
 
 test("a symbol is drawn with the body of the unit of its instance", () => {
-  const drawnParts = getApplicableSymbolParts(quadGate, symbolOnRootSheet, 2)
+  const drawnParts = getApplicableSymbolParts({
+    librarySymbol: quadGate,
+    instance: symbolOnRootSheet,
+    unit: 2,
+  })
 
   expect(drawnParts.map((symbolPart) => symbolPart.libraryId)).toEqual([
     "test:Quad",

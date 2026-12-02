@@ -34,11 +34,15 @@ function findInstancePathOfSheet(
  * The instance a symbol has on the root sheet of a schematic file, which is
  * the sheet the file is when it is opened on its own.
  */
-function findInstancePathOfRootSheet(
-  kicadSch: KicadSch,
-  symbol: SchematicSymbol,
-  instancePaths: InstancePath[],
-): InstancePath | undefined {
+function findInstancePathOfRootSheet({
+  kicadSch,
+  symbol,
+  instancePaths,
+}: {
+  kicadSch: KicadSch
+  symbol: SchematicSymbol
+  instancePaths: InstancePath[]
+}): InstancePath | undefined {
   const symbolUuid = symbol.uuid
   const schematicUuid = kicadSch.uuid?.value
 
@@ -83,7 +87,7 @@ export function getSymbolSheetInstance(
   const instancePaths =
     symbol.instances?.projects.flatMap((project) => project.paths) ?? []
   const instancePath =
-    findInstancePathOfRootSheet(kicadSch, symbol, instancePaths) ??
+    findInstancePathOfRootSheet({ kicadSch, symbol, instancePaths }) ??
     instancePaths[0]
 
   if (!instancePath) {

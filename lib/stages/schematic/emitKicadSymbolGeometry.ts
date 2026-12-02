@@ -58,6 +58,12 @@ type SymbolGeometryParams = {
   componentCenter: Point
 }
 
+type SymbolPartsParams = {
+  librarySymbol: SchematicSymbol
+  instance: SchematicSymbol
+  unit: number
+}
+
 type SymbolGeometryResult = {
   size: { width: number; height: number }
 }
@@ -97,11 +103,11 @@ export const getSymbolUnitCount = (librarySymbol: SchematicSymbol): number =>
  * is the one of the instance the symbol is drawn from, which need not be the
  * unit the symbol itself has in the file.
  */
-export const getApplicableSymbolParts = (
-  librarySymbol: SchematicSymbol,
-  instance: SchematicSymbol,
-  unit: number,
-): SchematicSymbol[] => {
+export const getApplicableSymbolParts = ({
+  librarySymbol,
+  instance,
+  unit,
+}: SymbolPartsParams): SchematicSymbol[] => {
   const bodyStyle = instance.bodyStyle ?? 1
   const applicableSubSymbols = librarySymbol.subSymbols.filter((subSymbol) => {
     const subSymbolPart = getSubSymbolUnitAndBodyStyle(subSymbol)
@@ -116,12 +122,12 @@ export const getApplicableSymbolParts = (
   return [librarySymbol, ...applicableSubSymbols]
 }
 
-export const getPinsForSymbolInstance = (
-  librarySymbol: SchematicSymbol,
-  instance: SchematicSymbol,
-  unit: number,
-): SymbolPin[] =>
-  getApplicableSymbolParts(librarySymbol, instance, unit).flatMap(
+export const getPinsForSymbolInstance = ({
+  librarySymbol,
+  instance,
+  unit,
+}: SymbolPartsParams): SymbolPin[] =>
+  getApplicableSymbolParts({ librarySymbol, instance, unit }).flatMap(
     (symbolPart) => symbolPart.pins,
   )
 
@@ -164,7 +170,11 @@ export const emitKicadSymbolGeometry = ({
 }: SymbolGeometryParams): SymbolGeometryResult => {
   if (!ctx.k2cMatSch) return { size: { width: 1, height: 1 } }
 
-  const symbolParts = getApplicableSymbolParts(librarySymbol, instance, unit)
+  const symbolParts = getApplicableSymbolParts({
+    librarySymbol,
+    instance,
+    unit,
+  })
   const scaleFactor = Math.abs(ctx.k2cMatSch.a || 1 / 15)
   const transform = createSymbolTransform(
     instance,

@@ -101,14 +101,14 @@ export class CollectLibrarySymbolsStage extends ConverterStage {
 
     // Create ports for pins
     if (libSymbol) {
-      this.createPorts(
+      this.createPorts({
         symbol,
         libSymbol,
-        sheetInstance.unit,
-        sourceComponent.source_component_id,
+        unit: sheetInstance.unit,
+        sourceComponentId: sourceComponent.source_component_id,
         componentId,
-        cjPos,
-      )
+        componentCenter: cjPos,
+      })
       const geometry = emitKicadSymbolGeometry({
         ctx: this.ctx,
         instance: symbol,
@@ -154,16 +154,27 @@ export class CollectLibrarySymbolsStage extends ConverterStage {
     })
   }
 
-  private createPorts(
-    symbol: SchematicSymbol,
-    libSymbol: SchematicSymbol,
-    unit: number,
-    sourceComponentId: string,
-    componentId: string,
-    componentCenter: { x: number; y: number },
-  ) {
+  private createPorts({
+    symbol,
+    libSymbol,
+    unit,
+    sourceComponentId,
+    componentId,
+    componentCenter,
+  }: {
+    symbol: SchematicSymbol
+    libSymbol: SchematicSymbol
+    unit: number
+    sourceComponentId: string
+    componentId: string
+    componentCenter: { x: number; y: number }
+  }) {
     if (!this.ctx.k2cMatSch) return
-    const allPins = getPinsForSymbolInstance(libSymbol, symbol, unit)
+    const allPins = getPinsForSymbolInstance({
+      librarySymbol: libSymbol,
+      instance: symbol,
+      unit,
+    })
 
     if (allPins.length === 0) return
 
