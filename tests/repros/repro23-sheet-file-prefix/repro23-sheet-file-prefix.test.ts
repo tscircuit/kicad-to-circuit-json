@@ -113,7 +113,7 @@ test("repro23: snapshots sheet fields beside KiCad's own drawing", async () => {
   await expect(snapshot).toMatchSvgSnapshot(import.meta.path, "sheet-fields")
 }, 30_000)
 
-test.failing("repro23: writes and colors sheet fields the way KiCad draws them", async () => {
+test("repro23: writes and colors sheet fields the way KiCad draws them", async () => {
   const imported = await importFixture()
 
   expect(getSheetFieldTexts(imported)).toEqual(kicadSheetFieldTexts)
