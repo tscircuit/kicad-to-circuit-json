@@ -11,6 +11,7 @@ import { takeKicadSnapshot } from "../../fixtures/take-kicad-snapshot"
 // - named_sockets, the same sheet with show_name on both fields, and a user
 //   field Owner that shows its name too.
 const fixtureFileName = "sheet-file-prefix.kicad_sch"
+const fixtureSheetNames = ["pic_sockets", "named_sockets"]
 
 // The texts KiCad 10.0.1 draws for the sheet fields, in file order, and the
 // colors it draws them in: #006464 for a sheet name, #725600 for a sheet file
@@ -22,10 +23,6 @@ const kicadSheetFieldTexts = [
   { text: "Sheetfile: named_sockets.kicad_sch", color: "rgb(114, 86, 0)" },
   { text: "Owner: bench", color: "rgb(132, 0, 132)" },
 ]
-
-// The part of KiCad's page that holds the two sheets and their fields, in
-// millimetres.
-const kicadSheetsViewBox = "165.1 71.12 114.3 50.8"
 
 const svgContents = (svg: string) =>
   svg.replace(/^[\s\S]*?<svg\b[^>]*>/, "").replace(/<\/svg>\s*$/, "")
@@ -42,9 +39,10 @@ async function importFixture() {
   return converter.getOutput()
 }
 
-// KiCad draws every sheet of the hierarchy and names the drawing of a sheet
-// after the drawing of the root sheet, so the root drawing has the shortest
-// name.
+// KiCad draws every sheet of the hierarchy. It names the drawing of a sheet
+// after the root file and the sheet, "<root>-<sheet name>.svg"
+// (SCHEMATIC::GetUniqueFilenameForCurrentSheet), and the drawing of the root
+// sheet after the root file alone.
 async function drawRootSheetWithKicad() {
   const kicadSnapshot = await takeKicadSnapshot({
     kicadFileContent: await readFixture(),
@@ -52,13 +50,15 @@ async function drawRootSheetWithKicad() {
     generatePng: false,
     excludeDrawingSheet: true,
   })
-  const drawingNames = Object.keys(kicadSnapshot.generatedFileContent).sort(
-    (first, second) => first.length - second.length,
+  const rootDrawingName = Object.keys(kicadSnapshot.generatedFileContent).find(
+    (drawingName) =>
+      !fixtureSheetNames.some((sheetName) =>
+        drawingName.endsWith(`-${sheetName}.svg`),
+      ),
   )
-  const rootDrawing = kicadSnapshot.generatedFileContent[drawingNames[0]!]
-  if (!rootDrawing) throw new Error("Expected KiCad to draw the root sheet")
+  if (!rootDrawingName) throw new Error("Expected KiCad to draw the root sheet")
 
-  return rootDrawing.toString()
+  return kicadSnapshot.generatedFileContent[rootDrawingName]!.toString()
 }
 
 // The fixture has no symbols, labels or notes: every text is a sheet field.
@@ -84,6 +84,8 @@ function countFieldsDrawnUnlikeKicad(
 test("repro23: snapshots sheet fields beside KiCad's own drawing", async () => {
   const imported = await importFixture()
   const kicadSvg = await drawRootSheetWithKicad()
+  const kicadViewBox = kicadSvg.match(/viewBox="([^"]+)"/)?.[1]
+  if (!kicadViewBox) throw new Error("Missing native schematic viewBox")
 
   const fieldCount = kicadSheetFieldTexts.length
   const fieldsDrawnUnlikeKicad = countFieldsDrawnUnlikeKicad(
@@ -104,7 +106,7 @@ test("repro23: snapshots sheet fields beside KiCad's own drawing", async () => {
     <text x="16" y="53" font-size="15">Right: pic_sockets from pic_programmer, its fields without their names. Left: the same sheet with show_name on its fields and a user field Owner</text>
   </g>
   <rect x="0" y="72" width="${panelWidth}" height="${panelHeight}" fill="#f5f1ed"/>
-  <svg x="0" y="72" width="${panelWidth}" height="${panelHeight}" viewBox="${kicadSheetsViewBox}" preserveAspectRatio="xMidYMid meet">${svgContents(kicadSvg)}</svg>
+  <svg x="0" y="72" width="${panelWidth}" height="${panelHeight}" viewBox="${kicadViewBox}" preserveAspectRatio="xMidYMid meet">${svgContents(kicadSvg)}</svg>
   <g transform="translate(${panelWidth} 72)">${convertCircuitJsonToSchematicSvg(
     imported,
     { width: panelWidth, height: panelHeight },
