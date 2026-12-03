@@ -69,7 +69,7 @@ const kicadFieldPlacementCases: FieldPlacementCase[] = [
     fieldAngle: 0,
     justify: "right",
     rotation: 0,
-    anchor: "left",
+    anchor: "center_left",
   },
   {
     symbolAngle: 0,
@@ -77,14 +77,14 @@ const kicadFieldPlacementCases: FieldPlacementCase[] = [
     fieldAngle: 0,
     justify: "right",
     rotation: 0,
-    anchor: "left",
+    anchor: "center_left",
   },
   {
     symbolAngle: 90,
     fieldAngle: 90,
     justify: "right",
     rotation: 0,
-    anchor: "left",
+    anchor: "center_left",
   },
   {
     symbolAngle: 270,

@@ -1,14 +1,13 @@
-import type { SchematicText } from "circuit-json"
+import type { NinePointAnchor } from "circuit-json"
 
 type HorizontalJustify = "left" | "center" | "right"
 type VerticalJustify = "top" | "center" | "bottom"
 
 /**
- * The schematic_text anchor of a KiCad text justification. A text that is
- * centred vertically gets its horizontal justification alone ("left",
- * "center" or "right"), because Circuit JSON has no "center_center" anchor and
- * circuit-to-svg starts a text with an anchor it does not know at its
- * position.
+ * The schematic_text anchor of a KiCad text justification: the vertical
+ * justification, then the horizontal one ("top_left", "center_right", ...).
+ * Circuit JSON names the anchor of a text centred both ways "center", not
+ * "center_center".
  */
 export function getSchematicTextAnchor({
   horizontalJustify,
@@ -16,7 +15,10 @@ export function getSchematicTextAnchor({
 }: {
   horizontalJustify: HorizontalJustify
   verticalJustify: VerticalJustify
-}): SchematicText["anchor"] {
-  if (verticalJustify === "center") return horizontalJustify
+}): NinePointAnchor {
+  if (verticalJustify === "center") {
+    if (horizontalJustify === "center") return "center"
+    return `center_${horizontalJustify}`
+  }
   return `${verticalJustify}_${horizontalJustify}`
 }
