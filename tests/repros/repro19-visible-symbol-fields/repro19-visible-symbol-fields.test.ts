@@ -104,7 +104,7 @@ test("repro19: snapshots visible symbol fields beside KiCad's own drawing", asyn
   await expect(snapshot).toMatchSvgSnapshot(import.meta.path, "symbol-fields")
 }, 30_000)
 
-test.failing("repro19: imports every symbol field KiCad draws, and no hidden one", async () => {
+test("repro19: imports every symbol field KiCad draws, and no hidden one", async () => {
   const imported = await importFixture()
 
   const importedTexts = getSchematicTexts(imported)
@@ -113,7 +113,7 @@ test.failing("repro19: imports every symbol field KiCad draws, and no hidden one
   expect(importedTexts).toEqual(kicadTexts)
 })
 
-test.failing("repro19: draws fields other than Reference and Value in KiCad's field colour", async () => {
+test("repro19: draws fields other than Reference and Value in KiCad's field colour", async () => {
   const imported = await importFixture()
 
   const textsInFieldColor = getSchematicTexts(imported)

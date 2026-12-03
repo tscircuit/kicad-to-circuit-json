@@ -20,6 +20,13 @@ import { getSymbolSheetInstance } from "./utils/getSymbolSheetInstance"
 import { getSymbolUnitSuffix } from "./utils/getSymbolUnitSuffix"
 import { inferSymbolName } from "./utils/inferSymbolName"
 
+const REFERENCE_AND_VALUE_TEXT_COLOR = "rgb(132, 0, 0)"
+// KiCad draws a symbol field other than Reference and Value on its fields
+// layer (SCH_FIELD::GetDefaultLayer in eeschema/sch_field.cpp), which is
+// rgb(132, 0, 132) in KiCad's default colour theme
+// (common/settings/builtin_color_themes.h).
+const FIELD_TEXT_COLOR = "rgb(132, 0, 132)"
+
 /**
  * CollectLibrarySymbolsStage extracts KiCad schematic symbols and creates:
  * - source_component entries (with ftype inferred from library id)
@@ -252,17 +259,21 @@ export class CollectLibrarySymbolsStage extends ConverterStage {
     if (!this.ctx.k2cMatSch) return
 
     for (const property of symbol.properties) {
-      if (
-        property.hidden ||
-        property.effects?.hiddenText ||
-        !property.value ||
-        (property.key !== "Reference" && property.key !== "Value")
-      ) {
-        continue
-      }
+      if (property.hidden || property.effects?.hiddenText) continue
 
+      // KiCad draws every field of a symbol that is not hidden and whose text
+      // is not empty, and writes a field set to show its name as
+      // "<name>: <text>" (SCH_FIELD::Plot and SCH_FIELD::GetShownText in
+      // eeschema/sch_field.cpp).
       let text = property.value
       if (property.key === "Reference") text = referenceText
+      if (property.showName) text = `${property.key}: ${text}`
+      if (!text) continue
+
+      let color = FIELD_TEXT_COLOR
+      if (property.key === "Reference" || property.key === "Value") {
+        color = REFERENCE_AND_VALUE_TEXT_COLOR
+      }
 
       const textSize = property.effects?.font?.size
       this.ctx.db.schematic_text.insert({
@@ -282,7 +293,7 @@ export class CollectLibrarySymbolsStage extends ConverterStage {
           property.at ?? symbol.at ?? { x: 0, y: 0 },
         ),
         ...getSymbolFieldTextPlacement({ instance: symbol, property }),
-        color: "rgb(132, 0, 0)",
+        color,
       })
     }
   }
