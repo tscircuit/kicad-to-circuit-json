@@ -21,8 +21,9 @@ const DEFAULT_PIN_TEXT_SIZE_MM = 1.27
  * KiCad's eeschema/sch_pin.cpp.
  *
  * The external size is the radius of the bubble of an inverted pin and the
- * size of the other marks outside the symbol. The internal size is the size
- * of the clock triangles.
+ * size of the active low and non-logic marks. The internal size is the size of
+ * the clock triangles, also of the one of edge_clock_high, which KiCad draws
+ * outside the symbol.
  *
  * Both are the pin symbol size of the project (Schematic Setup > Formatting >
  * Pin symbol size, 25 mils unless the project sets another from 0 to 1000

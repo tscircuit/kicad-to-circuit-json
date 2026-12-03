@@ -43,9 +43,9 @@ export function getPinGraphicStyleShapes({
   pinStart: Point
   /** The end of the pin at the symbol */
   pinEnd: Point
-  /** The radius of a bubble and the size of the marks outside the symbol */
+  /** The radius of a bubble and the size of the active low and non-logic marks */
   externalSize: number
-  /** The size of the clock triangles */
+  /** The size of the clock triangles, also of the edge_clock_high one */
   internalSize: number
 }): PinGraphicStyleShapes {
   // KiCad calls the end at the symbol (x1, y1) and the direction out along

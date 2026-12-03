@@ -514,7 +514,7 @@ const emitPinLineAndMarks = (params: {
   pin: SymbolPin
   pinStart: Point
   pinEnd: Point
-  /** Counts a point of the marks in the size of the symbol */
+  /** Counts a point of a mark in the size of the symbol */
   trackPoint: (point: Point) => Point
   scaleFactor: number
 }) => {
@@ -547,8 +547,8 @@ const emitPinLineAndMarks = (params: {
     null,
     false,
   )
-  // KiCad counts the marks in the box of a pin (PIN_LAYOUT_CACHE::
-  // GetPinBoundingBox in eeschema/pin_layout_cache.cpp).
+  // The marks are shapes drawn for the symbol, so they count in its size like
+  // the pin line and the body.
   for (const circle of pinShapes.circles) {
     trackPoint({ x: circle.center.x - circle.radius, y: circle.center.y })
     trackPoint({ x: circle.center.x + circle.radius, y: circle.center.y })

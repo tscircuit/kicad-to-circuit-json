@@ -102,7 +102,7 @@
 					(name "clock"
 						(effects
 							(font
-								(size 2 2)
+								(size 0 0)
 							)
 						)
 					)
@@ -124,13 +124,7 @@
 							)
 						)
 					)
-					(number "4"
-						(effects
-							(font
-								(size 1 1)
-							)
-						)
-					)
+					(number "4")
 				)
 				(pin input input_low
 					(at -22.86 -5.08 0)
