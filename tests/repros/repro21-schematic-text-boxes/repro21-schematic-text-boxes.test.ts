@@ -109,9 +109,9 @@ function drawImport(
   const importedSvg = convertCircuitJsonToSchematicSvg(imported, panelSize)
   const borderRects = [
     ...importedSvg.matchAll(
-      /class="sch-rect" x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/g,
+      /class="sch-rect" x="([^"]+)" y="([^"]+)" width="([^"]+)"/g,
     ),
-  ].map(([, x, y, width, height]) => ({
+  ].map(([, x, y, width]) => ({
     left: Number(x),
     top: Number(y),
     right: Number(x) + Number(width),
