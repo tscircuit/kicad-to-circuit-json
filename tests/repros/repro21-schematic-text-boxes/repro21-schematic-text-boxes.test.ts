@@ -39,7 +39,7 @@ const kicadBorders = [
   { x: 167.64, y: 30.734, width: 10.16, height: 10.16, strokeWidth: 0.1524 },
   { x: 177.8, y: 30.734, width: 10.16, height: 10.16, strokeWidth: 0.1524 },
 ]
-const kicadCellBorderColor = "rgb(0, 0, 0)"
+const kicadCellBorderColor = "rgba(0, 0, 0, 1)"
 
 // Where KiCad 10.0.1 attaches the text of each text box, in millimetres on
 // the sheet. The note is justified left top: KiCad attaches it at the top left
@@ -56,8 +56,9 @@ const kicadTexts = [
   { text: "15", x: 182.88, y: 35.814 },
 ]
 
-// The part of the sheet that holds the text boxes, with a margin.
-const kicadFrameOnSheet = "152.5 10 135 41"
+// The part of the sheet that holds the text boxes, with a margin. Both
+// drawings are framed to it.
+const frameOnSheet = { x: 152.5, y: 10, width: 135, height: 41 }
 
 const svgContents = (svg: string) =>
   svg.replace(/^[\s\S]*?<svg\b[^>]*>/, "").replace(/<\/svg>\s*$/, "")
@@ -91,6 +92,51 @@ async function drawFixtureWithKicad() {
   if (!kicadSvg) throw new Error("Expected KiCad to draw the fixture")
 
   return kicadSvg.toString()
+}
+
+/**
+ * Draws the import framed to the same part of the sheet as KiCad's drawing.
+ * circuit-to-svg 0.0.473 measures a text as one line, as wide as all its
+ * characters, when it fits the drawing into the picture, so the long note
+ * shrinks the whole drawing. Where the imported borders landed in the picture
+ * tells which part of it shows frameOnSheet. Without them the whole picture is
+ * shown.
+ */
+function drawImport(
+  imported: CircuitJson,
+  panelSize: { width: number; height: number },
+) {
+  const importedSvg = convertCircuitJsonToSchematicSvg(imported, panelSize)
+  const borderRects = [
+    ...importedSvg.matchAll(
+      /class="sch-rect" x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/g,
+    ),
+  ].map(([, x, y, width, height]) => ({
+    left: Number(x),
+    top: Number(y),
+    right: Number(x) + Number(width),
+  }))
+
+  let viewBox = `0 0 ${panelSize.width} ${panelSize.height}`
+  if (borderRects.length > 0) {
+    const left = Math.min(...borderRects.map((rect) => rect.left))
+    const top = Math.min(...borderRects.map((rect) => rect.top))
+    const right = Math.max(...borderRects.map((rect) => rect.right))
+    const leftOnSheet = Math.min(...kicadBorders.map((border) => border.x))
+    const topOnSheet = Math.min(...kicadBorders.map((border) => border.y))
+    const rightOnSheet = Math.max(
+      ...kicadBorders.map((border) => border.x + border.width),
+    )
+    const pixelsPerMillimetre = (right - left) / (rightOnSheet - leftOnSheet)
+    viewBox = [
+      left + (frameOnSheet.x - leftOnSheet) * pixelsPerMillimetre,
+      top + (frameOnSheet.y - topOnSheet) * pixelsPerMillimetre,
+      frameOnSheet.width * pixelsPerMillimetre,
+      frameOnSheet.height * pixelsPerMillimetre,
+    ].join(" ")
+  }
+
+  return `<svg width="${panelSize.width}" height="${panelSize.height}" viewBox="${viewBox}" preserveAspectRatio="xMidYMid meet">${svgContents(importedSvg)}</svg>`
 }
 
 /** The imported borders, in millimetres on the KiCad sheet. */
@@ -149,11 +195,11 @@ test("repro21: snapshots schematic text boxes beside KiCad's own drawing", async
     <text x="16" y="53" font-size="15">Six numbered cells of the Arduino UNO R4 WiFi LED matrix (black border, number centred) and the note of KiCad's IBIS demo (default border, text left top, line breaks)</text>
   </g>
   <rect x="0" y="72" width="${panelWidth}" height="${panelHeight}" fill="#f5f1ed"/>
-  <svg x="0" y="72" width="${panelWidth}" height="${panelHeight}" viewBox="${kicadFrameOnSheet}" preserveAspectRatio="xMidYMid meet">${svgContents(kicadSvg)}</svg>
-  <g transform="translate(${panelWidth} 72)">${convertCircuitJsonToSchematicSvg(
-    imported,
-    { width: panelWidth, height: panelHeight },
-  )}</g>
+  <svg x="0" y="72" width="${panelWidth}" height="${panelHeight}" viewBox="${frameOnSheet.x} ${frameOnSheet.y} ${frameOnSheet.width} ${frameOnSheet.height}" preserveAspectRatio="xMidYMid meet">${svgContents(kicadSvg)}</svg>
+  <g transform="translate(${panelWidth} 72)">${drawImport(imported, {
+    width: panelWidth,
+    height: panelHeight,
+  })}</g>
 </svg>`
   await expect(snapshot).toMatchSvgSnapshot(import.meta.path, "text-boxes")
 }, 30_000)
