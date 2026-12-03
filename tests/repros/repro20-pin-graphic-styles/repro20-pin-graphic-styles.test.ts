@@ -181,16 +181,55 @@ const kicadPinShapes: KicadPinShapes[] = [
   },
 ]
 
+// U2 alone, with pin numbers 1 mm and pin names 2 mm high, in a project whose
+// pin symbol size is 0 (Schematic Setup > Formatting > Pin symbol size).
+// KiCad then sizes the marks from the pin texts instead of the pin symbol
+// size.
+const pinTextSizedMarksFileNames = [
+  "pin-text-sized-marks.kicad_sch",
+  "pin-text-sized-marks.kicad_pro",
+]
+
+// The shapes KiCad 10.0.1 draws for the pins of that U2 (kicad-cli sch export
+// svg of the sheet beside its project file), written like kicadPinShapes. The
+// bubbles have a radius of 0.5 mm, half the height of the pin numbers. The
+// clock triangles are 2 mm wide and deep: twice half the height of the pin
+// names.
+const kicadShapesWithPinTextSizedMarks = [
+  "(58.42, 33.02) (63.5, 33.02)",
+  "circle (63, 35.56) r 0.5",
+  "(58.42, 35.56) (62.5, 35.56)",
+  "(58.42, 38.1) (63.5, 38.1)",
+  "(63.5, 37.1) (65.5, 38.1) (63.5, 39.1)",
+  "circle (63, 40.64) r 0.5",
+  "(58.42, 40.64) (62.5, 40.64)",
+  "(63.5, 39.64) (65.5, 40.64) (63.5, 41.64)",
+  "(58.42, 43.18) (63.5, 43.18)",
+  "(62.5, 43.18) (62.5, 42.18) (63.5, 43.18)",
+  "(99.06, 33.02) (104.14, 33.02)",
+  "(99.06, 32.02) (97.06, 33.02) (99.06, 34.02)",
+  "(99.06, 33.02) (100.06, 32.02) (100.06, 33.02)",
+  "(99.06, 35.56) (104.14, 35.56)",
+  "(99.06, 34.56) (100.06, 35.56)",
+  "(99.06, 37.1) (101.06, 38.1) (99.06, 39.1)",
+  "(101.06, 38.1) (104.14, 38.1)",
+  "(99.06, 40.64) (104.14, 40.64)",
+  "(98.56, 41.14) (99.56, 40.14)",
+  "(98.56, 40.14) (99.56, 41.14)",
+]
+
 const svgContents = (svg: string) =>
   svg.replace(/^[\s\S]*?<svg\b[^>]*>/, "").replace(/<\/svg>\s*$/, "")
 
-async function readFixture() {
-  return Bun.file(new URL(`./${fixtureFileName}`, import.meta.url)).text()
+async function readFixture(fileName = fixtureFileName) {
+  return Bun.file(new URL(`./${fileName}`, import.meta.url)).text()
 }
 
-async function importFixture() {
+async function importFixture(fileNames = [fixtureFileName]) {
   const converter = new KicadToCircuitJsonConverter()
-  converter.addFile(fixtureFileName, await readFixture())
+  for (const fileName of fileNames) {
+    converter.addFile(fileName, await readFixture(fileName))
+  }
   converter.runUntilFinished()
 
   return {
@@ -365,7 +404,7 @@ test("repro20: snapshots pin graphic styles beside KiCad's own drawing", async (
   )
 }, 30_000)
 
-test.failing("repro20: draws the bubbles and marks of every pin graphic style like KiCad", async () => {
+test("repro20: draws the bubbles and marks of every pin graphic style like KiCad", async () => {
   const importedFixture = await importFixture()
 
   expect(getPinsDrawnUnlikeKicad(importedFixture)).toEqual([])
@@ -374,4 +413,12 @@ test.failing("repro20: draws the bubbles and marks of every pin graphic style li
       getKicadShapes(reference),
     )
   }
+})
+
+test("repro20: sizes the marks from the pin texts when the project's pin symbol size is 0", async () => {
+  const importedFixture = await importFixture(pinTextSizedMarksFileNames)
+
+  expect(getImportedShapes({ ...importedFixture, reference: "U2" })).toEqual(
+    [...kicadShapesWithPinTextSizedMarks].sort(),
+  )
 })

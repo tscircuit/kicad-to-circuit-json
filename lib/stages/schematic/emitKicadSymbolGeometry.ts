@@ -24,6 +24,8 @@ import {
 } from "transformation-matrix"
 import type { ConverterContext } from "../../types"
 import { parseKicadOverlineText } from "../../utils/parse-kicad-overline-text"
+import { getPinDecorationSizes } from "./utils/getPinDecorationSizes"
+import { getPinGraphicStyleShapes } from "./utils/getPinGraphicStyleShapes"
 import { getPinTextPlacements } from "./utils/getPinTextPlacements"
 import { getSchematicFontSize } from "./utils/getSchematicFontSize"
 
@@ -257,7 +259,14 @@ export const emitKicadSymbolGeometry = ({
       x: pin.at.x + Math.cos(pinAngle) * pin.length,
       y: pin.at.y + Math.sin(pinAngle) * pin.length,
     })
-    insertLine(ctx, schematicComponentId, pinStart, pinEnd, null, false)
+    emitPinLineAndMarks({
+      ctx,
+      schematicComponentId,
+      pin,
+      pinStart,
+      pinEnd,
+      scaleFactor,
+    })
     emitPinTexts({
       ctx,
       pin,
@@ -496,6 +505,53 @@ const emitSymbolText = (params: {
     anchor: "center",
     color: SYMBOL_STROKE_COLOR,
   })
+}
+
+const emitPinLineAndMarks = (params: {
+  ctx: ConverterContext
+  schematicComponentId: string
+  pin: SymbolPin
+  pinStart: Point
+  pinEnd: Point
+  scaleFactor: number
+}) => {
+  const { ctx, schematicComponentId, pin, pinStart, pinEnd, scaleFactor } =
+    params
+  const decorationSizes = getPinDecorationSizes({
+    pin,
+    kicadProject: ctx.kicadProject,
+  })
+  const pinShapes = getPinGraphicStyleShapes({
+    pinGraphicStyle: pin.pinGraphicStyle,
+    pinStart,
+    pinEnd,
+    externalSize: decorationSizes.externalSizeMm * scaleFactor,
+    internalSize: decorationSizes.internalSizeMm * scaleFactor,
+  })
+
+  insertLine(
+    ctx,
+    schematicComponentId,
+    pinShapes.pinLine.start,
+    pinShapes.pinLine.end,
+    null,
+    false,
+  )
+  for (const circle of pinShapes.circles) {
+    const circleData: Omit<SchematicCircle, "type" | "schematic_circle_id"> = {
+      schematic_component_id: schematicComponentId,
+      center: circle.center,
+      radius: circle.radius,
+      stroke_width: null,
+      color: SYMBOL_STROKE_COLOR,
+      is_filled: false,
+      is_dashed: false,
+    }
+    ctx.db.schematic_circle.insert(circleData)
+  }
+  for (const polyline of pinShapes.polylines) {
+    insertPath(ctx, schematicComponentId, polyline, null, false, false)
+  }
 }
 
 const emitPinTexts = (params: {

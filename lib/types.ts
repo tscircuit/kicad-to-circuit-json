@@ -42,6 +42,13 @@ export interface KicadProject {
   }
   net_settings?: KicadNetSettings
   schematic?: {
+    drawing?: {
+      /**
+       * Size of the marks of a pin's graphic style, in mils (Schematic Setup >
+       * Formatting > Pin symbol size). 0 sizes them from the pin's texts.
+       */
+      pin_symbol_size?: number
+    }
     /**
      * Character code of the first unit of a multi-unit symbol: 65 ("A")
      * letters the units, a digit numbers them.
