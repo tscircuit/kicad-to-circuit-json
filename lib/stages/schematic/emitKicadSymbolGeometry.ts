@@ -265,6 +265,7 @@ export const emitKicadSymbolGeometry = ({
       pin,
       pinStart,
       pinEnd,
+      trackPoint,
       scaleFactor,
     })
     emitPinTexts({
@@ -513,10 +514,19 @@ const emitPinLineAndMarks = (params: {
   pin: SymbolPin
   pinStart: Point
   pinEnd: Point
+  /** Counts a point of the marks in the size of the symbol */
+  trackPoint: (point: Point) => Point
   scaleFactor: number
 }) => {
-  const { ctx, schematicComponentId, pin, pinStart, pinEnd, scaleFactor } =
-    params
+  const {
+    ctx,
+    schematicComponentId,
+    pin,
+    pinStart,
+    pinEnd,
+    trackPoint,
+    scaleFactor,
+  } = params
   const decorationSizes = getPinDecorationSizes({
     pin,
     kicadProject: ctx.kicadProject,
@@ -537,7 +547,13 @@ const emitPinLineAndMarks = (params: {
     null,
     false,
   )
+  // KiCad counts the marks in the box of a pin (PIN_LAYOUT_CACHE::
+  // GetPinBoundingBox in eeschema/pin_layout_cache.cpp).
   for (const circle of pinShapes.circles) {
+    trackPoint({ x: circle.center.x - circle.radius, y: circle.center.y })
+    trackPoint({ x: circle.center.x + circle.radius, y: circle.center.y })
+    trackPoint({ x: circle.center.x, y: circle.center.y - circle.radius })
+    trackPoint({ x: circle.center.x, y: circle.center.y + circle.radius })
     const circleData: Omit<SchematicCircle, "type" | "schematic_circle_id"> = {
       schematic_component_id: schematicComponentId,
       center: circle.center,
@@ -550,6 +566,7 @@ const emitPinLineAndMarks = (params: {
     ctx.db.schematic_circle.insert(circleData)
   }
   for (const polyline of pinShapes.polylines) {
+    for (const point of polyline) trackPoint(point)
     insertPath(ctx, schematicComponentId, polyline, null, false, false)
   }
 }

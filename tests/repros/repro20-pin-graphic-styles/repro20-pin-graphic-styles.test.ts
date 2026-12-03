@@ -218,6 +218,16 @@ const kicadShapesWithPinTextSizedMarks = [
   "(98.56, 40.14) (99.56, 41.14)",
 ]
 
+// Pin symbol sizes outside the 0 to 1000 mils KiCad accepts from a project.
+// With either of them as the pin symbol size of pin-text-sized-marks.kicad_pro,
+// KiCad 10.0.1 draws that U2 as with its default of 25 mils: the shapes of U2
+// in kicadPinShapes.
+const pinSymbolSizesOutsideKicadRangeMils = [2000, -5]
+
+// A symbol that is one input_low pin and nothing else. KiCad 10.0.1 draws its
+// pin line 5.08 mm long and the slope of its mark 1.27 mm above the pin line.
+const pinMarkInSymbolSizeFileName = "pin-mark-in-symbol-size.kicad_sch"
+
 const svgContents = (svg: string) =>
   svg.replace(/^[\s\S]*?<svg\b[^>]*>/, "").replace(/<\/svg>\s*$/, "")
 
@@ -226,9 +236,18 @@ async function readFixture(fileName = fixtureFileName) {
 }
 
 async function importFixture(fileNames = [fixtureFileName]) {
-  const converter = new KicadToCircuitJsonConverter()
+  const files: { fileName: string; content: string }[] = []
   for (const fileName of fileNames) {
-    converter.addFile(fileName, await readFixture(fileName))
+    files.push({ fileName, content: await readFixture(fileName) })
+  }
+
+  return importFiles(files)
+}
+
+function importFiles(files: { fileName: string; content: string }[]) {
+  const converter = new KicadToCircuitJsonConverter()
+  for (const file of files) {
+    converter.addFile(file.fileName, file.content)
   }
   converter.runUntilFinished()
 
@@ -421,4 +440,44 @@ test("repro20: sizes the marks from the pin texts when the project's pin symbol 
   expect(getImportedShapes({ ...importedFixture, reference: "U2" })).toEqual(
     [...kicadShapesWithPinTextSizedMarks].sort(),
   )
+})
+
+test("repro20: uses KiCad's default pin symbol size for a project size outside 0 to 1000 mils", async () => {
+  const sheetFileName = pinTextSizedMarksFileNames[0]!
+  const projectFileName = pinTextSizedMarksFileNames[1]!
+  const sheetContent = await readFixture(sheetFileName)
+
+  for (const pinSymbolSizeMils of pinSymbolSizesOutsideKicadRangeMils) {
+    const kicadProject = {
+      schematic: { drawing: { pin_symbol_size: pinSymbolSizeMils } },
+    }
+    const importedFixture = importFiles([
+      { fileName: sheetFileName, content: sheetContent },
+      { fileName: projectFileName, content: JSON.stringify(kicadProject) },
+    ])
+
+    expect(getImportedShapes({ ...importedFixture, reference: "U2" })).toEqual(
+      getKicadShapes("U2"),
+    )
+  }
+})
+
+test("repro20: counts the pin marks in the size of the symbol", async () => {
+  const { imported, sheetToSchematic } = await importFixture([
+    pinMarkInSymbolSizeFileName,
+  ])
+  const schematicComponent = imported.find(
+    (element) => element.type === "schematic_component",
+  )
+  if (schematicComponent?.type !== "schematic_component") {
+    throw new Error("Expected the import to place the symbol")
+  }
+  const schematicUnitsPerMillimetre = Math.abs(sheetToSchematic.a)
+
+  expect(
+    schematicComponent.size.width / schematicUnitsPerMillimetre,
+  ).toBeCloseTo(5.08, 4)
+  expect(
+    schematicComponent.size.height / schematicUnitsPerMillimetre,
+  ).toBeCloseTo(1.27, 4)
 })
