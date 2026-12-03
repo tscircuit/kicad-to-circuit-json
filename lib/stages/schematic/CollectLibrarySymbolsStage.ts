@@ -14,6 +14,7 @@ import {
   emitKicadSymbolGeometry,
   getPinsForSymbolInstance,
 } from "./emitKicadSymbolGeometry"
+import { getKicadTextColor } from "./utils/getKicadTextColor"
 import { getSchematicFontSize } from "./utils/getSchematicFontSize"
 import { getSymbolFieldTextPlacement } from "./utils/getSymbolFieldTextPlacement"
 import { getSymbolSheetInstance } from "./utils/getSymbolSheetInstance"
@@ -270,9 +271,9 @@ export class CollectLibrarySymbolsStage extends ConverterStage {
       if (property.showName) text = `${property.key}: ${text}`
       if (!text) continue
 
-      let color = FIELD_TEXT_COLOR
+      let themeColor = FIELD_TEXT_COLOR
       if (property.key === "Reference" || property.key === "Value") {
-        color = REFERENCE_AND_VALUE_TEXT_COLOR
+        themeColor = REFERENCE_AND_VALUE_TEXT_COLOR
       }
 
       const textSize = property.effects?.font?.size
@@ -293,7 +294,10 @@ export class CollectLibrarySymbolsStage extends ConverterStage {
           property.at ?? symbol.at ?? { x: 0, y: 0 },
         ),
         ...getSymbolFieldTextPlacement({ instance: symbol, property }),
-        color,
+        color: getKicadTextColor({
+          fontColor: property.effects?.font?.color,
+          themeColor,
+        }),
       })
     }
   }
