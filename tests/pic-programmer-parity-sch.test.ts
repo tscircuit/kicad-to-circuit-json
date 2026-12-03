@@ -164,7 +164,7 @@ test("kicad-to-circuit-json: pic_programmer schematic", async () => {
   )
   expect(sheetPinTexts).toHaveLength(4)
   expect(sheetPinTexts.every((pin) => pin.rotation === 0)).toBe(true)
-  expect(sheetPinTexts.every((pin) => pin.anchor === "center_left")).toBe(true)
+  expect(sheetPinTexts.every((pin) => pin.anchor === "left")).toBe(true)
   expect(
     schematicTexts.some(
       (text) =>
