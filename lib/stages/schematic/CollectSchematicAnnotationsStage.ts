@@ -3,7 +3,6 @@ import type {
   Point,
 } from "circuit-json"
 import type {
-  At,
   Bus,
   BusEntry,
   GlobalLabel,
@@ -12,14 +11,25 @@ import type {
   SchematicArc,
   SchematicRectangle,
   SchematicText,
+  SchematicTextBox,
   Sheet,
+} from "kicadts"
+import {
+  At,
+  Color,
   Stroke,
+  SymbolFillType,
+  TextBoxFill,
+  TextBoxSize,
   TextEffects,
 } from "kicadts"
 import { applyToPoint } from "transformation-matrix"
 import { ConverterStage } from "../../types"
 import { parseKicadOverlineText } from "../../utils/parse-kicad-overline-text"
+import { getCssColorFromKicadColor } from "./utils/getCssColorFromKicadColor"
 import { getSchematicFontSize } from "./utils/getSchematicFontSize"
+import { getShapeStrokeWidthMm } from "./utils/getShapeStrokeWidthMm"
+import { getTextBoxTextPosition } from "./utils/getTextBoxTextPosition"
 
 const GRAPHIC_COLOR = "rgb(0, 0, 132)"
 const TEXT_COLOR = "rgb(0, 0, 132)"
@@ -29,6 +39,10 @@ const SHEET_FILE_COLOR = "rgb(132, 0, 0)"
 const NO_CONNECT_COLOR = "rgb(0, 0, 132)"
 const BUS_COLOR = "rgb(0, 0, 132)"
 const BUS_ENTRY_COLOR = "rgb(0, 150, 0)"
+// KiCad's colour for the background fill of symbol bodies and shapes.
+const DEVICE_BACKGROUND_COLOR = "rgb(255, 255, 194)"
+// KiCad's text size where a text does not set one, 50 mil.
+const DEFAULT_TEXT_SIZE_MM = 1.27
 
 type TextAnchor =
   | "top_left"
@@ -57,6 +71,7 @@ export class CollectSchematicAnnotationsStage extends ConverterStage {
       this.processGlobalLabel(label)
     }
     for (const text of kicadSch.texts) this.processText(text)
+    for (const textBox of kicadSch.textBoxes) this.processTextBox(textBox)
     for (const sheet of kicadSch.sheets) this.processSheet(sheet)
 
     const portIdsByPosition: Record<string, string | null> = {}
@@ -158,6 +173,96 @@ export class CollectSchematicAnnotationsStage extends ConverterStage {
   private processText(text: SchematicText) {
     if (!text.at || !text.value || text.effects?.hiddenText) return
     this.insertText(text.value, text.at, text.effects)
+  }
+
+  /**
+   * A text box is a rectangle with a text inside it. KiCad draws it like a
+   * rectangle of the schematic (SCH_SHAPE::Plot) and then its text, inside
+   * the margins of the box (SCH_TEXTBOX::Plot in eeschema/sch_textbox.cpp).
+   */
+  private processTextBox(textBox: SchematicTextBox) {
+    if (!this.ctx.k2cMatSch) return
+
+    const children = textBox.getChildren()
+    const at = children.find((child) => child instanceof At)
+    const size = children.find((child) => child instanceof TextBoxSize)
+    const stroke = children.find((child) => child instanceof Stroke)
+    const fill = children.find((child) => child instanceof TextBoxFill)
+    const effects = children.find((child) => child instanceof TextEffects)
+    if (!at || !size) return
+
+    // KiCad reads the box as the rectangle from (at) to (at) plus (size)
+    // (SCH_IO_KICAD_SEXPR_PARSER::parseSchTextBoxContent). The angle of (at)
+    // turns the text, not the box.
+    const boxStart = { x: at.x, y: at.y }
+    const boxEnd = { x: at.x + size.width, y: at.y + size.height }
+    const start = applyToPoint(this.ctx.k2cMatSch, boxStart)
+    const end = applyToPoint(this.ctx.k2cMatSch, boxEnd)
+    const strokeWidthMm = getShapeStrokeWidthMm(stroke?.width)
+    const borderColor =
+      getCssColorFromKicadColor(stroke?.color) ?? GRAPHIC_COLOR
+    const fillColor = this.getTextBoxFillColor(fill, borderColor)
+    if (strokeWidthMm > 0 || fillColor) {
+      this.ctx.db.schematic_rect.insert({
+        center: {
+          x: (start.x + end.x) / 2,
+          y: (start.y + end.y) / 2,
+        },
+        width: Math.abs(end.x - start.x),
+        height: Math.abs(end.y - start.y),
+        rotation: 0,
+        stroke_width: strokeWidthMm * Math.abs(this.ctx.k2cMatSch.a),
+        color: borderColor,
+        is_filled: fillColor !== undefined,
+        fill_color: fillColor,
+        is_dashed: isDashed(stroke?.type),
+      })
+    }
+
+    if (!textBox.text) return
+
+    // KiCad 7 and 8 write no (margins ..), and kicadts 0.0.66 cannot read a
+    // file whose text boxes have them. A box without margins has the same
+    // margin on every side: half the width written in its (stroke ..) plus
+    // three quarters of its text height (SCH_TEXTBOX::GetLegacyTextMargin).
+    const textHeightMm = effects?.font.size?.height ?? DEFAULT_TEXT_SIZE_MM
+    const marginMm = (stroke?.width ?? 0) / 2 + textHeightMm * 0.75
+    const textPosition = getTextBoxTextPosition({
+      boxStart,
+      boxEnd,
+      marginMm,
+      justify: effects?.justify,
+      textAngleDegrees: at.angle ?? 0,
+    })
+    // KiCad keeps the line breaks written in the text. It also breaks lines
+    // that are wider than the box, measured with its own stroke font
+    // (KIFONT::FONT::LinebreakText); those breaks are not made here.
+    this.insertText(textBox.text, at, effects, {
+      position: applyToPoint(this.ctx.k2cMatSch, textPosition),
+      color: getCssColorFromKicadColor(effects?.font.color) ?? TEXT_COLOR,
+    })
+  }
+
+  /**
+   * The colour KiCad fills a text box with (SCH_SHAPE::Plot). An "outline"
+   * fill takes the colour of the border
+   * (SCH_IO_KICAD_SEXPR_PARSER::fixupSchFillMode). Circuit JSON has no
+   * hatched fill, so a box with one is drawn without a fill.
+   */
+  private getTextBoxFillColor(
+    fill: TextBoxFill | undefined,
+    borderColor: string,
+  ): string | undefined {
+    const fillChildren = fill?.getChildren() ?? []
+    const fillType = fillChildren.find(
+      (child) => child instanceof SymbolFillType,
+    )?.value
+    if (fillType === "outline") return borderColor
+    if (fillType === "background") return DEVICE_BACKGROUND_COLOR
+    if (fillType !== "color") return undefined
+
+    const fillColor = fillChildren.find((child) => child instanceof Color)
+    return getCssColorFromKicadColor(fillColor?.color) ?? GRAPHIC_COLOR
   }
 
   private processSheet(sheet: Sheet) {
