@@ -1,0 +1,115 @@
+(kicad_sch
+	(version 20260101)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "2e45d1d2-c73f-46e5-98d6-3a9dc360bff5")
+	(paper "A4")
+	(lib_symbols)
+	(sheet
+		(at 233.68 78.74)
+		(size 39.37 30.48)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "00000000-0000-0000-0000-00004804a5e2")
+		(property "Sheetname" "pic_sockets"
+			(at 233.68 77.9775 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.524 1.524)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "pic_sockets.kicad_sch"
+			(at 233.68 109.8301 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.524 1.524)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pic_programmer"
+				(path "/2e45d1d2-c73f-46e5-98d6-3a9dc360bff5"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 172.72 78.74)
+		(size 39.37 30.48)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "2a6c7a4e-3c0f-4d8e-9a51-6f1e2b7d9c30")
+		(property "Sheetname" "named_sockets"
+			(at 172.72 77.9775 0)
+			(show_name yes)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.524 1.524)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "named_sockets.kicad_sch"
+			(at 172.72 109.8301 0)
+			(show_name yes)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.524 1.524)
+				)
+				(justify left top)
+			)
+		)
+		(property "Owner" "bench"
+			(at 172.72 113.6401 0)
+			(show_name yes)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.524 1.524)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pic_programmer"
+				(path "/2e45d1d2-c73f-46e5-98d6-3a9dc360bff5"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)
