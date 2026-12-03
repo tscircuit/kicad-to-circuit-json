@@ -198,26 +198,24 @@ export class CollectSchematicAnnotationsStage extends ConverterStage {
     const boxEnd = { x: at.x + size.width, y: at.y + size.height }
     const start = applyToPoint(this.ctx.k2cMatSch, boxStart)
     const end = applyToPoint(this.ctx.k2cMatSch, boxEnd)
-    const strokeWidthMm = getShapeStrokeWidthMm(stroke?.width)
     const borderColor =
       getCssColorFromKicadColor(stroke?.color) ?? GRAPHIC_COLOR
     const fillColor = this.getTextBoxFillColor(fill, borderColor)
-    if (strokeWidthMm > 0 || fillColor) {
-      this.ctx.db.schematic_rect.insert({
-        center: {
-          x: (start.x + end.x) / 2,
-          y: (start.y + end.y) / 2,
-        },
-        width: Math.abs(end.x - start.x),
-        height: Math.abs(end.y - start.y),
-        rotation: 0,
-        stroke_width: strokeWidthMm * Math.abs(this.ctx.k2cMatSch.a),
-        color: borderColor,
-        is_filled: fillColor !== undefined,
-        fill_color: fillColor,
-        is_dashed: isDashed(stroke?.type),
-      })
-    }
+    this.ctx.db.schematic_rect.insert({
+      center: {
+        x: (start.x + end.x) / 2,
+        y: (start.y + end.y) / 2,
+      },
+      width: Math.abs(end.x - start.x),
+      height: Math.abs(end.y - start.y),
+      rotation: 0,
+      stroke_width:
+        getShapeStrokeWidthMm(stroke?.width) * Math.abs(this.ctx.k2cMatSch.a),
+      color: borderColor,
+      is_filled: fillColor !== undefined,
+      fill_color: fillColor,
+      is_dashed: isDashed(stroke?.type),
+    })
 
     if (!textBox.text) return
 
@@ -225,6 +223,8 @@ export class CollectSchematicAnnotationsStage extends ConverterStage {
     // file whose text boxes have them. A box without margins has the same
     // margin on every side: half the width written in its (stroke ..) plus
     // three quarters of its text height (SCH_TEXTBOX::GetLegacyTextMargin).
+    // The margin follows the text height alone (GetTextSize().y), not the
+    // larger of height and width that getKicadTextSize gives.
     const textHeightMm = effects?.font.size?.height ?? DEFAULT_TEXT_SIZE_MM
     const marginMm = (stroke?.width ?? 0) / 2 + textHeightMm * 0.75
     const textPosition = getTextBoxTextPosition({
@@ -371,10 +371,9 @@ export class CollectSchematicAnnotationsStage extends ConverterStage {
       width: Math.abs(end.x - start.x),
       height: Math.abs(end.y - start.y),
       rotation: 0,
-      stroke_width: toStrokeWidth(
-        rectangle.stroke?.width,
-        this.ctx.k2cMatSch.a,
-      ),
+      stroke_width:
+        getShapeStrokeWidthMm(rectangle.stroke?.width) *
+        Math.abs(this.ctx.k2cMatSch.a),
       color: GRAPHIC_COLOR,
       is_filled: isFilled,
       fill_color: isFilled ? GRAPHIC_COLOR : undefined,
@@ -393,11 +392,20 @@ export class CollectSchematicAnnotationsStage extends ConverterStage {
       ) ?? []
     if (points.length < 2) return
 
+    // KiCad reads a polyline of two points as a line (SCH_LINE), which draws
+    // a width of 0 or less at the default width (SCH_LINE::GetPenWidth). A
+    // longer polyline is a shape like a rectangle.
+    let kicadStrokeWidthMm = polyline.stroke?.width
+    if (points.length === 2) {
+      kicadStrokeWidthMm = Math.max(kicadStrokeWidthMm ?? 0, 0)
+    }
     const fillType = polyline.fill?.type
     const isFilled = fillType !== undefined && fillType !== "none"
     this.ctx.db.schematic_path.insert({
       points,
-      stroke_width: toStrokeWidth(polyline.stroke?.width, this.ctx.k2cMatSch.a),
+      stroke_width:
+        getShapeStrokeWidthMm(kicadStrokeWidthMm) *
+        Math.abs(this.ctx.k2cMatSch.a),
       stroke_color: GRAPHIC_COLOR,
       is_dashed: isDashed(polyline.stroke?.type),
       is_filled: isFilled,
@@ -462,7 +470,9 @@ export class CollectSchematicAnnotationsStage extends ConverterStage {
     if (!geometry) {
       this.ctx.db.schematic_path.insert({
         points: [start, mid, end],
-        stroke_width: toStrokeWidth(arc.stroke?.width, this.ctx.k2cMatSch.a),
+        stroke_width:
+          getShapeStrokeWidthMm(arc.stroke?.width) *
+          Math.abs(this.ctx.k2cMatSch.a),
         stroke_color: GRAPHIC_COLOR,
         is_dashed: isDashed(arc.stroke?.type),
         is_filled: false,
@@ -472,7 +482,9 @@ export class CollectSchematicAnnotationsStage extends ConverterStage {
 
     this.ctx.db.schematic_arc.insert({
       ...geometry,
-      stroke_width: toStrokeWidth(arc.stroke?.width, this.ctx.k2cMatSch.a),
+      stroke_width:
+        getShapeStrokeWidthMm(arc.stroke?.width) *
+        Math.abs(this.ctx.k2cMatSch.a),
       color: GRAPHIC_COLOR,
       is_dashed: isDashed(arc.stroke?.type),
     })
@@ -549,12 +561,6 @@ const getKicadTextSize = (effects: TextEffects | undefined): number => {
   const size = Array.isArray(rawSize) ? rawSize[0] : rawSize
   return size ? Math.max(size.height, size.width) : 1.27
 }
-
-const toStrokeWidth = (
-  width: number | undefined,
-  scaleFactor: number,
-): number | null =>
-  width ? Math.max(0.01, Math.abs(scaleFactor) * width) : null
 
 const isDashed = (strokeType: string | undefined): boolean =>
   strokeType !== undefined && strokeType !== "default" && strokeType !== "solid"

@@ -3,10 +3,11 @@
 const DEFAULT_LINE_WIDTH_MM = 0.1524
 
 /**
- * The width KiCad draws the outline of a schematic shape with, from the width
- * written in its (stroke (width ..)): a width of 0, or none, means the default
- * line width of the schematic, and a negative width means no outline
- * (SCH_SHAPE::GetEffectiveWidth in KiCad's eeschema/sch_shape.cpp).
+ * The width KiCad draws a schematic shape (rectangle, arc, polyline, text box
+ * border) with, from the width written in its (stroke (width ..)): a width of
+ * 0, or none, means the default line width of the schematic, and a negative
+ * width means no line (SCH_ITEM::GetEffectivePenWidth in KiCad's
+ * eeschema/sch_item.cpp, which SCH_SHAPE::Plot draws with).
  */
 export function getShapeStrokeWidthMm(
   kicadStrokeWidthMm: number | undefined,
