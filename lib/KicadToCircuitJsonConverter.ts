@@ -1,6 +1,6 @@
 import { cju } from "@tscircuit/circuit-json-util"
 import type { AnyCircuitElement } from "circuit-json"
-import { parseKicadPcb, parseKicadSch, parseKicadSym } from "kicadts"
+import { parseKicadPcb, parseKicadSym } from "kicadts"
 import { CollectFootprintsStage } from "./stages/pcb/CollectFootprintsStage"
 import { CollectGraphicsStage } from "./stages/pcb/CollectGraphicsStage"
 import { CollectNetsStage } from "./stages/pcb/CollectNetsStage"
@@ -16,6 +16,7 @@ import { CollectSchematicAnnotationsStage } from "./stages/schematic/CollectSche
 import { CollectSchematicTracesStage } from "./stages/schematic/CollectSchematicTracesStage"
 // Import schematic stages
 import { InitializeSchematicContextStage } from "./stages/schematic/InitializeSchematicContextStage"
+import { parseKicadSchWithSheetVisibility } from "./stages/schematic/utils/parseKicadSchWithSheetVisibility"
 import { CollectSymbolLibrarySymbolsStage } from "./stages/symbol-library/CollectSymbolLibrarySymbolsStage"
 import { InitializeSymbolLibraryContextStage } from "./stages/symbol-library/InitializeSymbolLibraryContextStage"
 import type { ConverterContext, ConverterStage } from "./types"
@@ -60,7 +61,9 @@ export class KicadToCircuitJsonConverter {
       kicadProject: projectFile
         ? JSON.parse(this.fsMap[projectFile]!)
         : undefined,
-      kicadSch: schFile ? parseKicadSch(this.fsMap[schFile]!) : undefined,
+      kicadSch: schFile
+        ? parseKicadSchWithSheetVisibility(this.fsMap[schFile]!)
+        : undefined,
       kicadSymbolLib: symbolLibFile
         ? parseKicadSym(this.fsMap[symbolLibFile]!)
         : undefined,

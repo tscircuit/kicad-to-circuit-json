@@ -25,6 +25,7 @@ import { getSchematicFontSize } from "./utils/getSchematicFontSize"
 import { getSchematicTextAnchor } from "./utils/getSchematicTextAnchor"
 import { getSheetFieldKind } from "./utils/getSheetFieldKind"
 import { getSheetFieldShownText } from "./utils/getSheetFieldShownText"
+import { isSheetPropertyHidden } from "./utils/isSheetPropertyHidden"
 
 const GRAPHIC_COLOR = "rgb(0, 0, 132)"
 const TEXT_COLOR = "rgb(0, 0, 132)"
@@ -175,8 +176,7 @@ export class CollectSchematicAnnotationsStage extends ConverterStage {
     })
 
     for (const property of sheet.properties) {
-      if (!property.at || property.effects?.hiddenText) continue
-
+      if (!property.at || isSheetPropertyHidden(property)) continue
       const shownText = getSheetFieldShownText(property)
       if (!shownText) continue
 
