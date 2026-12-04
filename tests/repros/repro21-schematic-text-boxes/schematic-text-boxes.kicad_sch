@@ -1,0 +1,158 @@
+(kicad_sch
+	(version 20231120)
+	(generator "eeschema")
+	(generator_version "8.0")
+	(uuid "1a8e7370-b668-4162-803f-e7f4a10f2245")
+	(paper "A4")
+	(lib_symbols)
+	(text_box "IBIS models are either \"drivers\" or \"devices\".\n\nDrivers simulate outputs from an IC. In addition to modifying the device parasitics, you can select from several types of output waveforms in the Simulation Model Editor:\n- rectangle waves\n- PRBS patterns\n- constant values (high, low, or high impedance)\n\nDevices simulate inputs to an IC. You can modify the device parisitics in the Simulation Model Editor.\n\nThis demo contains one driver (output) for each type of output waveform and one device (input)."
+		(exclude_from_sim no)
+		(at 203.2 15.24 0)
+		(size 78.74 30.48)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(fill
+			(type none)
+		)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "b769550e-d874-40c2-95fd-90c0b1912599")
+	)
+	(text_box "1"
+		(exclude_from_sim no)
+		(at 157.48 20.574 0)
+		(size 10.16 10.16)
+		(stroke
+			(width 0)
+			(type default)
+			(color 0 0 0 1)
+		)
+		(fill
+			(type none)
+		)
+		(effects
+			(font
+				(size 2.54 2.54)
+				(thickness 0.508)
+				(bold yes)
+			)
+		)
+		(uuid "209c6381-6633-421b-9630-cc2ac99485c4")
+	)
+	(text_box "2"
+		(exclude_from_sim no)
+		(at 167.64 20.574 0)
+		(size 10.16 10.16)
+		(stroke
+			(width 0)
+			(type default)
+			(color 0 0 0 1)
+		)
+		(fill
+			(type none)
+		)
+		(effects
+			(font
+				(size 2.54 2.54)
+				(thickness 0.508)
+				(bold yes)
+			)
+		)
+		(uuid "5f9df484-7d84-41ca-99db-2d6b50444719")
+	)
+	(text_box "3"
+		(exclude_from_sim no)
+		(at 177.8 20.574 0)
+		(size 10.16 10.16)
+		(stroke
+			(width 0)
+			(type default)
+			(color 0 0 0 1)
+		)
+		(fill
+			(type none)
+		)
+		(effects
+			(font
+				(size 2.54 2.54)
+				(thickness 0.508)
+				(bold yes)
+			)
+		)
+		(uuid "cb74ebc9-41c1-48da-a190-a302843bd342")
+	)
+	(text_box "13"
+		(exclude_from_sim no)
+		(at 157.48 30.734 0)
+		(size 10.16 10.16)
+		(stroke
+			(width 0)
+			(type default)
+			(color 0 0 0 1)
+		)
+		(fill
+			(type none)
+		)
+		(effects
+			(font
+				(size 2.54 2.54)
+				(thickness 0.508)
+				(bold yes)
+			)
+		)
+		(uuid "6e0da353-ecc4-4042-acd5-2ceed034ffdf")
+	)
+	(text_box "14"
+		(exclude_from_sim no)
+		(at 167.64 30.734 0)
+		(size 10.16 10.16)
+		(stroke
+			(width 0)
+			(type default)
+			(color 0 0 0 1)
+		)
+		(fill
+			(type none)
+		)
+		(effects
+			(font
+				(size 2.54 2.54)
+				(thickness 0.508)
+				(bold yes)
+			)
+		)
+		(uuid "418b83da-647c-4036-8247-d97164dcea1c")
+	)
+	(text_box "15"
+		(exclude_from_sim no)
+		(at 177.8 30.734 0)
+		(size 10.16 10.16)
+		(stroke
+			(width 0)
+			(type default)
+			(color 0 0 0 1)
+		)
+		(fill
+			(type none)
+		)
+		(effects
+			(font
+				(size 2.54 2.54)
+				(thickness 0.508)
+				(bold yes)
+			)
+		)
+		(uuid "8d9779e4-1966-4c1f-97ca-09c61a759b0f")
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+)
