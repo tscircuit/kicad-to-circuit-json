@@ -81,9 +81,9 @@ test("repro22: snapshots a centred note beside KiCad's own drawing", async () =>
   )
 }, 30_000)
 
-test("repro22: a centred KiCad note gets an anchor Circuit JSON does not have", async () => {
+test("repro22: a centred KiCad note gets the center anchor", async () => {
   const { note } = await importFixture()
 
-  expect(note.anchor as string).toBe("center_center")
-  expect(schematic_text.safeParse(note).success).toBe(false)
+  expect(note.anchor).toBe("center")
+  expect(schematic_text.safeParse(note).success).toBe(true)
 })

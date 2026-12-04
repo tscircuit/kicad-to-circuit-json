@@ -2,6 +2,7 @@ import type { SchematicText } from "circuit-json"
 import type { SchematicSymbol, SymbolProperty } from "kicadts"
 import { applyToPoint, compose, rotateDEG } from "transformation-matrix"
 import { createSymbolOrientationTransform } from "../emitKicadSymbolGeometry"
+import { getSchematicTextAnchor } from "./getSchematicTextAnchor"
 
 const OPPOSITE_HORIZONTAL_JUSTIFY = {
   left: "right",
@@ -70,8 +71,11 @@ export function getSymbolFieldTextPlacement({
     verticalAnchor = OPPOSITE_VERTICAL_JUSTIFY[verticalAnchor]
   }
 
-  if (verticalAnchor === "center") {
-    return { rotation, anchor: horizontalAnchor }
+  return {
+    rotation,
+    anchor: getSchematicTextAnchor({
+      horizontalJustify: horizontalAnchor,
+      verticalJustify: verticalAnchor,
+    }),
   }
-  return { rotation, anchor: `${verticalAnchor}_${horizontalAnchor}` }
 }
