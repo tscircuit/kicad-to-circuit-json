@@ -45,7 +45,7 @@ beforeAll(async () => {
   await expect(svg).toMatchSvgSnapshot(import.meta.path)
 })
 
-test.failing("roundrect paste retains its corner radius instead of becoming a pill", () => {
+test("roundrect paste retains its corner radius instead of becoming a pill", () => {
   const paste = converter
     .getOutput()
     .filter((element) => element.type === "pcb_solder_paste")

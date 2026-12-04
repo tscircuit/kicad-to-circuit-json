@@ -51,9 +51,11 @@ beforeAll(async () => {
       .getOutput()
       .filter((element) => element.type === "pcb_solder_paste")
       .map((aperture) => {
-        if (aperture.shape !== "pill")
+        if (aperture.shape !== "pill" && aperture.shape !== "rect")
           throw new Error("Expected USB1046 rounded stencil openings")
-        return `<rect x="${aperture.x - aperture.width / 2}" y="${aperture.y - aperture.height / 2}" width="${aperture.width}" height="${aperture.height}" rx="${aperture.radius}"/>`
+        const radius =
+          aperture.shape === "pill" ? aperture.radius : aperture.corner_radius
+        return `<rect x="${aperture.x - aperture.width / 2}" y="${aperture.y - aperture.height / 2}" width="${aperture.width}" height="${aperture.height}" rx="${radius}"/>`
       })
       .join("")
     const convertedSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="500" viewBox="-12.5 -11 25 20.5"><g fill="#696969" transform="scale(1,-1)">${apertures}</g></svg>`
@@ -97,6 +99,11 @@ test("USB1046 import preserves all six real stencil apertures", () => {
       }),
     ]),
   )
+  const rectangularPaste = paste.filter((aperture) => aperture.shape === "rect")
+  expect(rectangularPaste).toHaveLength(4)
+  for (const aperture of rectangularPaste) {
+    expect(aperture.corner_radius).toBe(0.325)
+  }
   expect(paste.filter((aperture) => aperture.layer === "bottom")).toHaveLength(
     0,
   )
