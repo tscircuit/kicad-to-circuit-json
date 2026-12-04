@@ -44,7 +44,9 @@ import {
   parseKicadOverlineText,
 } from "../../utils/parse-kicad-overline-text"
 
+import { getCssTextColorFromKicadColor } from "../schematic/utils/getCssTextColorFromKicadColor"
 import { getSchematicFontSize } from "../schematic/utils/getSchematicFontSize"
+import { getSchematicTextAnchor } from "../schematic/utils/getSchematicTextAnchor"
 import { rotationToDirection } from "../schematic/utils/rotationToDirection"
 import {
   inferSourceComponentFtype,
@@ -489,12 +491,14 @@ export class CollectSymbolLibrarySymbolsStage extends ConverterStage {
     }
 
     for (const text of this.collectTexts(symbol)) {
-      if (!text.value) continue
+      if (!text.value || text.effects?.hiddenText) continue
 
+      const label = parseKicadOverlineText(text.value)
       const textData: SchematicTextData = {
         schematic_component_id: schematicComponentId,
         schematic_symbol_id: schematicSymbolId,
-        text: text.value,
+        text: label.text,
+        ...(label.textParts ? { text_parts: label.textParts } : {}),
         font_size: Math.max(
           0.1,
           getSchematicFontSize({
@@ -504,8 +508,13 @@ export class CollectSymbolLibrarySymbolsStage extends ConverterStage {
         ),
         position: applyToPoint(transform, text.at ?? { x: 0, y: 0 }),
         rotation: -(text.at?.angle ?? 0),
-        anchor: "center",
-        color: DEFAULT_STROKE_COLOR,
+        anchor: getSchematicTextAnchor({
+          horizontalJustify: text.effects?.justify?.horizontal ?? "center",
+          verticalJustify: text.effects?.justify?.vertical ?? "center",
+        }),
+        color:
+          getCssTextColorFromKicadColor(text.effects?.font?.color) ??
+          DEFAULT_STROKE_COLOR,
       }
       this.ctx.db.schematic_text.insert(textData)
     }
