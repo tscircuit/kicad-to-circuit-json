@@ -35,16 +35,14 @@ beforeAll(async () => {
       layers: ["top_copper", "bottom_copper"],
     },
   )
-  ctx.fillStyle = "#fff"
-  ctx.font = "20px sans-serif"
-  ctx.fillText(
-    "Paste: top rounded / bottom rotated / zero radius / inset",
-    100,
-    350,
-  )
-  await expect(canvas.getContent().toString()).toMatchSvgSnapshot(
-    import.meta.path,
-  )
+  const svg = canvas
+    .getContent()
+    .toString()
+    .replace(
+      "</svg>",
+      '<text x="100" y="350" fill="white" font-size="20">Paste: top rounded / bottom rotated / zero radius / inset</text></svg>',
+    )
+  await expect(svg).toMatchSvgSnapshot(import.meta.path)
 })
 
 test.failing("roundrect paste retains its corner radius instead of becoming a pill", () => {
