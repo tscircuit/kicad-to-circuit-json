@@ -81,8 +81,14 @@ export class CollectLibrarySymbolsStage extends ConverterStage {
     if (!uuid) return
 
     const symbolName = inferSymbolName({ libId, reference, rotation })
+    // A symbol edited in the schematic keeps its edited copy in lib_symbols
+    // under a new name, which KiCad writes on the placed symbol as lib_name.
+    // KiCad draws a placed symbol with the lib_symbols entry named by its
+    // lib_name when it has one, else by its lib_id
+    // (SCH_SYMBOL::GetSchSymbolLibraryName).
+    const libSymbolName = symbol.libraryName || libId
     const libSymbol = this.ctx.kicadSch?.libSymbols?.symbols?.find(
-      (librarySymbol) => librarySymbol.libraryId === libId,
+      (librarySymbol) => librarySymbol.libraryId === libSymbolName,
     )
 
     const inserted = this.ctx.db.schematic_component.insert({
