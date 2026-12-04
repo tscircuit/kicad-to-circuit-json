@@ -1,0 +1,44 @@
+(kicad_sch
+	(version 20250114)
+	(generator "eeschema")
+	(generator_version "9.0")
+	(uuid "203cc2bf-f6fc-43f5-9a16-6804dfef98e8")
+	(paper "User" 260 40)
+	(lib_symbols)
+	(polyline
+		(pts
+			(xy 127.508 12.192) (xy 127.508 16.002)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "5b0e7c1a-3d2f-4e8b-9a61-0c7d2e4f8a13")
+	)
+	(polyline
+		(pts
+			(xy 127.508 23.622) (xy 127.508 27.432)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "c4a9e2d7-6f18-4b3c-8e05-1d2a7b9f6e24")
+	)
+	(text "WARNING, this is just a demo board, not a working audio mixer. If you'll make one, it won't work :-)"
+		(exclude_from_sim no)
+		(at 127.508 19.812 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+		)
+		(uuid "7a1204f2-6377-4d90-b301-42e19a80a973")
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)

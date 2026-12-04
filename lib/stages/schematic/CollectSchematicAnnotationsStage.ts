@@ -22,6 +22,7 @@ import { ConverterStage } from "../../types"
 import { parseKicadOverlineText } from "../../utils/parse-kicad-overline-text"
 import { getCssTextColorFromKicadColor } from "./utils/getCssTextColorFromKicadColor"
 import { getSchematicFontSize } from "./utils/getSchematicFontSize"
+import { getSchematicTextAnchor } from "./utils/getSchematicTextAnchor"
 import { getSheetFieldKind } from "./utils/getSheetFieldKind"
 import { getSheetFieldShownText } from "./utils/getSheetFieldShownText"
 
@@ -37,17 +38,6 @@ const SHEET_FIELD_COLOR = "rgb(132, 0, 132)"
 const NO_CONNECT_COLOR = "rgb(0, 0, 132)"
 const BUS_COLOR = "rgb(0, 0, 132)"
 const BUS_ENTRY_COLOR = "rgb(0, 150, 0)"
-
-type TextAnchor =
-  | "top_left"
-  | "top_center"
-  | "top_right"
-  | "center_left"
-  | "center"
-  | "center_right"
-  | "bottom_left"
-  | "bottom_center"
-  | "bottom_right"
 
 /** Converts standalone schematic labels, text, sheets, and drawing primitives. */
 export class CollectSchematicAnnotationsStage extends ConverterStage {
@@ -399,7 +389,13 @@ export class CollectSchematicAnnotationsStage extends ConverterStage {
       ),
       position: options.position ?? applyToPoint(this.ctx.k2cMatSch, at),
       rotation: normalizeReadableRotation(-(at.angle ?? 0)),
-      anchor: getTextAnchor(effects),
+      // KiCad reads a text without a justify word as centred:
+      // SCH_IO_KICAD_SEXPR_PARSER::parseEDA_TEXT in KiCad's
+      // eeschema/sch_io/kicad_sexpr/sch_io_kicad_sexpr_parser.cpp.
+      anchor: getSchematicTextAnchor({
+        horizontalJustify: effects?.justify?.horizontal ?? "center",
+        verticalJustify: effects?.justify?.vertical ?? "center",
+      }),
       color: options.color ?? TEXT_COLOR,
     }
     this.ctx.db.schematic_text.insert(schematicText)
@@ -447,12 +443,6 @@ const angleToAnchorSide = (
   if (normalized === 180) return "right"
   if (normalized === 270) return "top"
   return "left"
-}
-
-const getTextAnchor = (effects: TextEffects | undefined): TextAnchor => {
-  const horizontal = effects?.justify?.horizontal ?? "center"
-  const vertical = effects?.justify?.vertical ?? "center"
-  return `${vertical}_${horizontal}` as TextAnchor
 }
 
 const getKicadTextSize = (effects: TextEffects | undefined): number => {
