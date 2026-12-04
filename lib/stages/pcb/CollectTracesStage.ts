@@ -31,6 +31,7 @@ interface TracePrimitive {
   points: TracePoint[]
   width?: number
   layer?: LayerRef
+  viaLayers?: LayerRef[]
   fromLayer?: LayerRef
   toLayer?: LayerRef
   outerDiameter?: number
@@ -208,6 +209,7 @@ export class CollectTracesStage extends ConverterStage {
       start: point,
       end: point,
       points: [point],
+      viaLayers: layers,
       fromLayer,
       toLayer,
       outerDiameter: via.size || 0.8,
@@ -267,20 +269,25 @@ export class CollectTracesStage extends ConverterStage {
   private createTraceGraph(primitives: TracePrimitive[]): TraceGraph {
     const edges: TraceEdge[] = []
     const adjacency = new Map<string, number[]>()
+    const wireLayersByPointKey = new Map<string, Set<LayerRef>>()
 
-    for (const primitive of primitives) {
+    const addEdge = (
+      primitive: TracePrimitive,
+      startLayer: LayerRef,
+      endLayer: LayerRef,
+    ) => {
       const id = edges.length
-      const startLayer =
-        primitive.primitiveType === "via"
-          ? primitive.fromLayer!
-          : primitive.layer!
-      const endLayer =
-        primitive.primitiveType === "via"
-          ? primitive.toLayer!
-          : primitive.layer!
       const startKey = this.getTraceGraphNodeKey(primitive.start, startLayer)
       const endKey = this.getTraceGraphNodeKey(primitive.end, endLayer)
-      const edge = { ...primitive, id, startKey, endKey }
+      const edge: TraceEdge = {
+        ...primitive,
+        ...(primitive.primitiveType === "via"
+          ? { fromLayer: startLayer, toLayer: endLayer }
+          : {}),
+        id,
+        startKey,
+        endKey,
+      }
       edges.push(edge)
 
       for (const nodeKey of [startKey, endKey]) {
@@ -290,7 +297,63 @@ export class CollectTracesStage extends ConverterStage {
       }
     }
 
+    for (const primitive of primitives) {
+      if (primitive.primitiveType !== "wire" || !primitive.layer) continue
+
+      for (const endpoint of [primitive.start, primitive.end]) {
+        const pointKey = this.getPointKey(endpoint)
+        const layers = wireLayersByPointKey.get(pointKey) ?? new Set<LayerRef>()
+        layers.add(primitive.layer)
+        wireLayersByPointKey.set(pointKey, layers)
+      }
+    }
+
+    for (const primitive of primitives) {
+      if (primitive.primitiveType === "via") {
+        for (const [fromLayer, toLayer] of this.getViaLayerPairs(
+          primitive,
+          wireLayersByPointKey,
+        )) {
+          addEdge(primitive, fromLayer, toLayer)
+        }
+        continue
+      }
+
+      addEdge(primitive, primitive.layer!, primitive.layer!)
+    }
+
     return { edges, adjacency }
+  }
+
+  private getViaLayerPairs(
+    primitive: TracePrimitive,
+    wireLayersByPointKey: Map<string, Set<LayerRef>>,
+  ): Array<[LayerRef, LayerRef]> {
+    const defaultFromLayer = primitive.fromLayer
+    const defaultToLayer = primitive.toLayer
+    if (!defaultFromLayer || !defaultToLayer) return []
+
+    const spanLayers = primitive.viaLayers ?? [defaultFromLayer, defaultToLayer]
+    const wireLayersAtPoint = wireLayersByPointKey.get(
+      this.getPointKey(primitive.start),
+    )
+    const connectedLayers = spanLayers.filter((layer) =>
+      wireLayersAtPoint?.has(layer),
+    )
+
+    if (connectedLayers.length === 0) {
+      return [[defaultFromLayer, defaultToLayer]]
+    }
+
+    if (connectedLayers.length === 1) {
+      const onlyLayer = connectedLayers[0]!
+      const otherLayer =
+        onlyLayer === defaultToLayer ? defaultFromLayer : defaultToLayer
+      return [[onlyLayer, otherLayer]]
+    }
+
+    const [hubLayer, ...targetLayers] = connectedLayers
+    return targetLayers.map((targetLayer) => [hubLayer!, targetLayer])
   }
 
   private walkTracePath(params: {
