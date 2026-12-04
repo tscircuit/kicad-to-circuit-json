@@ -129,7 +129,7 @@ test("repro18: snapshots symbols that carry a lib_name beside KiCad's own drawin
   )
 }, 30_000)
 
-test.failing("repro18: draws a symbol that carries a lib_name from the lib_symbols entry of that name", async () => {
+test("repro18: draws a symbol that carries a lib_name from the lib_symbols entry of that name", async () => {
   const imported = await importFixture()
 
   expect(getImportedSymbols(imported)).toEqual(kicadSymbols)
