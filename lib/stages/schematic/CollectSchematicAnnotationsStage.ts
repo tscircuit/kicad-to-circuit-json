@@ -13,20 +13,28 @@ import type {
   SchematicRectangle,
   SchematicText,
   Sheet,
+  SheetProperty,
   Stroke,
   TextEffects,
 } from "kicadts"
 import { applyToPoint } from "transformation-matrix"
 import { ConverterStage } from "../../types"
 import { parseKicadOverlineText } from "../../utils/parse-kicad-overline-text"
+import { getCssTextColorFromKicadColor } from "./utils/getCssTextColorFromKicadColor"
 import { getSchematicFontSize } from "./utils/getSchematicFontSize"
 import { getSchematicTextAnchor } from "./utils/getSchematicTextAnchor"
+import { getSheetFieldKind } from "./utils/getSheetFieldKind"
+import { getSheetFieldShownText } from "./utils/getSheetFieldShownText"
 
 const GRAPHIC_COLOR = "rgb(0, 0, 132)"
 const TEXT_COLOR = "rgb(0, 0, 132)"
 const LOCAL_LABEL_COLOR = "rgb(15, 15, 15)"
 const SHEET_PIN_COLOR = "rgb(0, 100, 100)"
-const SHEET_FILE_COLOR = "rgb(132, 0, 0)"
+// KiCad's default color theme (common/settings/builtin_color_themes.h) draws
+// each field of a sheet on a layer of its own (SCH_FIELD::GetDefaultLayer).
+const SHEET_NAME_COLOR = "rgb(0, 100, 100)"
+const SHEET_FILENAME_COLOR = "rgb(114, 86, 0)"
+const SHEET_FIELD_COLOR = "rgb(132, 0, 132)"
 const NO_CONNECT_COLOR = "rgb(0, 0, 132)"
 const BUS_COLOR = "rgb(0, 0, 132)"
 const BUS_ENTRY_COLOR = "rgb(0, 150, 0)"
@@ -167,16 +175,13 @@ export class CollectSchematicAnnotationsStage extends ConverterStage {
     })
 
     for (const property of sheet.properties) {
-      if (!property.at || !property.value || property.effects?.hiddenText) {
-        continue
-      }
-      this.insertText(property.value, property.at, property.effects, {
-        color:
-          property.key === "Sheetname"
-            ? SHEET_PIN_COLOR
-            : property.key === "Sheetfile"
-              ? SHEET_FILE_COLOR
-              : TEXT_COLOR,
+      if (!property.at || property.effects?.hiddenText) continue
+
+      const shownText = getSheetFieldShownText(property)
+      if (!shownText) continue
+
+      this.insertText(shownText, property.at, property.effects, {
+        color: getSheetFieldColor(property),
       })
     }
 
@@ -415,6 +420,20 @@ const getSchematicPointKey = ({ x, y }: Point): string =>
 
 const decodeKicadText = (text: string): string =>
   text.replaceAll("{slash}", "/")
+
+// KiCad draws a field in a color of its own if it has one
+// (SCH_FIELD::GetFieldColor), otherwise in the color of its layer
+// (SCH_PAINTER::getRenderColor).
+const getSheetFieldColor = (property: SheetProperty): string => {
+  const ownColor = getCssTextColorFromKicadColor(property.effects?.font?.color)
+  if (ownColor) return ownColor
+
+  const fieldKind = getSheetFieldKind(property.key)
+  if (fieldKind === "sheet_name") return SHEET_NAME_COLOR
+  if (fieldKind === "sheet_filename") return SHEET_FILENAME_COLOR
+
+  return SHEET_FIELD_COLOR
+}
 
 const angleToAnchorSide = (
   angle: number | undefined,
