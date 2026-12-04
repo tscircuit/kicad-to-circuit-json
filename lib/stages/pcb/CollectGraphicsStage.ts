@@ -20,11 +20,15 @@ import {
   getLineStartEnd,
   getPcbPoint,
 } from "./arc-utils"
-import { rotatePoint } from "./CollectFootprintsStage/process-graphics"
+import {
+  getGraphicStrokeWidth,
+  rotatePoint,
+} from "./CollectFootprintsStage/process-graphics"
 import { mapKicadJustifyToAnchorAlignment } from "./CollectFootprintsStage/text-utils"
 import {
   extractKicadLayerNames,
   getPcbCopperLayerCount,
+  isPcbAnnotationRenderLayer,
   mapKicadLayerToLayerRef,
   mapKicadLayerToPcbRenderLayer,
   mapKicadLayerToVisibleLayer,
@@ -146,32 +150,42 @@ export class CollectGraphicsStage extends ConverterStage {
     // Process gr_circle elements
     for (const circle of circleArray) {
       const layerStr = getGraphicLayerNames(circle).join(" ")
-      if (!layerStr.includes("Edge.Cuts")) continue
-
-      const { center, end } = getCircleCenterEnd(circle)
-      edgeCutPrimitives.push({
-        type: "circle",
-        center,
-        start: end,
-        end,
-      })
+      if (layerStr.includes("Edge.Cuts")) {
+        const { center, end } = getCircleCenterEnd(circle)
+        edgeCutPrimitives.push({
+          type: "circle",
+          center,
+          start: end,
+          end,
+        })
+      } else {
+        const renderLayer = mapKicadLayerToPcbRenderLayer(circle.layer)
+        if (isPcbAnnotationRenderLayer(renderLayer)) {
+          this.createGraphicCircle(circle, renderLayer)
+        }
+      }
     }
 
     // Process gr_curve elements
     for (const curve of curveArray) {
       const layerStr = getGraphicLayerNames(curve).join(" ")
-      if (!layerStr.includes("Edge.Cuts")) continue
+      if (layerStr.includes("Edge.Cuts")) {
+        const points = getCurvePoints(curve)
+        if (!points) continue
 
-      const points = getCurvePoints(curve)
-      if (!points) continue
-
-      edgeCutPrimitives.push({
-        type: "curve",
-        start: points.start,
-        control1: points.control1,
-        control2: points.control2,
-        end: points.end,
-      })
+        edgeCutPrimitives.push({
+          type: "curve",
+          start: points.start,
+          control1: points.control1,
+          control2: points.control2,
+          end: points.end,
+        })
+      } else {
+        const renderLayer = mapKicadLayerToPcbRenderLayer(curve.layer)
+        if (isPcbAnnotationRenderLayer(renderLayer)) {
+          this.createGraphicCurve(curve, renderLayer)
+        }
+      }
     }
 
     for (const rect of rectArray) {
@@ -333,6 +347,30 @@ export class CollectGraphicsStage extends ConverterStage {
               center,
               start: end,
               end,
+            },
+            footprintPosition,
+            footprintCcwRotationDegrees: footprintRotation,
+          }),
+        )
+      }
+
+      const fpCurves = footprint.fpCurves || []
+      const fpCurveArray = Array.isArray(fpCurves) ? fpCurves : [fpCurves]
+      for (const curve of fpCurveArray) {
+        const layerStr = getGraphicLayerNames(curve).join(" ")
+        if (!layerStr.includes("Edge.Cuts")) continue
+
+        const points = getCurvePoints(curve)
+        if (!points) continue
+
+        primitives.push(
+          this.transformFootprintPrimitive({
+            primitive: {
+              type: "curve",
+              start: points.start,
+              control1: points.control1,
+              control2: points.control2,
+              end: points.end,
             },
             footprintPosition,
             footprintCcwRotationDegrees: footprintRotation,
@@ -686,6 +724,84 @@ export class CollectGraphicsStage extends ConverterStage {
     })
   }
 
+  private createGraphicCircle(circle: any, renderLayer: PcbRenderLayer) {
+    if (!this.ctx.k2cMatPcb) return
+
+    const { center, end } = getCircleCenterEnd(circle)
+    const radius = Math.hypot(end.x - center.x, end.y - center.y)
+    const centerPos = applyToPoint(this.ctx.k2cMatPcb, center)
+    const layer = mapKicadLayerToVisibleLayer(circle.layer)
+    const strokeWidth = getGraphicStrokeWidth(circle, 0.15)
+    const isFilled =
+      circle.fill === true ||
+      circle.fill?.filled === true ||
+      circle._sxFill?.filled === true
+
+    if (renderLayer.endsWith("_courtyard")) {
+      this.ctx.db.pcb_courtyard_circle.insert({
+        pcb_component_id: "",
+        center: centerPos,
+        radius,
+        layer,
+      })
+      return
+    }
+
+    if (renderLayer.endsWith("_silkscreen")) {
+      this.ctx.db.pcb_silkscreen_circle.insert({
+        pcb_component_id: "",
+        center: centerPos,
+        radius,
+        layer,
+        stroke_width: strokeWidth,
+        is_filled: isFilled,
+      })
+      return
+    }
+
+    const route = approximateCirclePoints({
+      center,
+      end,
+      segmentLength: 0.25,
+      minSegments: 16,
+    }).map((point) => applyToPoint(this.ctx.k2cMatPcb!, point))
+
+    this.insertRouteGraphic({
+      layer,
+      renderLayer,
+      pcbComponentId: "",
+      route,
+      strokeWidth,
+    })
+  }
+
+  private createGraphicCurve(curve: any, renderLayer: PcbRenderLayer) {
+    if (!this.ctx.k2cMatPcb) return
+
+    const points = getCurvePoints(curve)
+    if (!points) return
+
+    const route = approximateCubicBezierPoints({
+      start: points.start,
+      control1: points.control1,
+      control2: points.control2,
+      end: points.end,
+      segmentLength: 0.1,
+      minSegments: 8,
+    }).map((point) => applyToPoint(this.ctx.k2cMatPcb!, point))
+
+    const layer = mapKicadLayerToVisibleLayer(curve.layer)
+    const strokeWidth = getGraphicStrokeWidth(curve, 0.15)
+
+    this.insertRouteGraphic({
+      layer,
+      renderLayer,
+      pcbComponentId: "",
+      route,
+      strokeWidth,
+    })
+  }
+
   private createGraphicArc(arc: any, renderLayer: PcbRenderLayer) {
     if (!this.ctx.k2cMatPcb) return
 
@@ -699,8 +815,7 @@ export class CollectGraphicsStage extends ConverterStage {
     }).map((point) => applyToPoint(this.ctx.k2cMatPcb!, point))
 
     const layer = mapKicadLayerToVisibleLayer(arc.layer)
-    const strokeWidth =
-      arc.stroke?.width ?? arc._sxStroke?._sxWidth?.value ?? arc.width ?? 0.15
+    const strokeWidth = getGraphicStrokeWidth(arc, 0.15)
 
     this.insertRouteGraphic({
       layer,
@@ -804,11 +919,7 @@ export class CollectGraphicsStage extends ConverterStage {
     }
 
     const layer = mapKicadLayerToVisibleLayer(rect._sxLayer)
-    const strokeWidth =
-      rect.stroke?.width ??
-      rect._sxStroke?._sxWidth?.value ??
-      rect.width ??
-      0.15
+    const strokeWidth = getGraphicStrokeWidth(rect, 0.15)
 
     if (renderLayer?.endsWith("_silkscreen")) {
       this.ctx.db.pcb_silkscreen_rect.insert({
@@ -1024,11 +1135,7 @@ export class CollectGraphicsStage extends ConverterStage {
 
     if (renderLayer?.endsWith("_silkscreen")) {
       const layer = mapKicadLayerToVisibleLayer(poly._sxLayer)
-      const strokeWidth =
-        poly.stroke?.width ??
-        poly._sxStroke?._sxWidth?.value ??
-        poly.width ??
-        0.15
+      const strokeWidth = getGraphicStrokeWidth(poly, 0.15)
 
       // KiCad draws the fill of a polygon and its outline separately: the
       // fill when the polygon is filled, the outline when its stroke has a

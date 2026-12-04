@@ -3,6 +3,7 @@ import {
   type Footprint,
   type FpArc,
   type FpCircle,
+  type FpCurve,
   type FpLine,
   type FpPoly,
   PtsArc,
@@ -19,7 +20,11 @@ import {
   isPcbAnnotationRenderLayer,
   mapKicadLayerToPcbRenderLayer,
 } from "../layer-mapping"
-import { approximateArcPoints } from "../arc-utils"
+import {
+  approximateArcPoints,
+  approximateCubicBezierPoints,
+  getCurvePoints,
+} from "../arc-utils"
 import { mapTextLayer } from "./layer-utils"
 import { assembleCourtyardContours } from "./assemble-courtyard-contours"
 
@@ -67,7 +72,7 @@ function insertFootprintRoute(options: {
   courtyardRoutes.push({ layer, route })
 }
 
-function getGraphicStrokeWidth(graphic: any, fallback = 0.12): number {
+export function getGraphicStrokeWidth(graphic: any, fallback = 0.12): number {
   return (
     graphic.stroke?.width ??
     graphic.stroke?._sxWidth?.value ??
@@ -166,6 +171,19 @@ export function processFootprintGraphics(params: {
     createFootprintArc({
       ctx,
       arc,
+      componentId,
+      footprintPlacement,
+      courtyardRoutes,
+    })
+  }
+
+  // Process fp_curve elements
+  const curves = footprint.fpCurves || []
+  const curveArray = Array.isArray(curves) ? curves : curves ? [curves] : []
+  for (const curve of curveArray) {
+    createFootprintCurve({
+      ctx,
+      curve,
       componentId,
       footprintPlacement,
       courtyardRoutes,
@@ -540,7 +558,7 @@ export function createFootprintArc(params: {
   }
 
   const layer = mapTextLayer(arc.layer)
-  const strokeWidth = arc.stroke?.width || arc.width || 0.12
+  const strokeWidth = getGraphicStrokeWidth(arc)
 
   // Calculate the arc center and radius IN KICAD SPACE (before coordinate transformation)
   const arcInfo = calculateArcCenter({
@@ -632,6 +650,60 @@ export function createFootprintArc(params: {
     layer,
     renderLayer,
     route: arcRoute,
+    strokeWidth,
+    courtyardRoutes,
+  })
+}
+
+/**
+ * Creates a footprint cubic Bezier curve graphic on the matching output layer type
+ */
+export function createFootprintCurve(params: {
+  ctx: ConverterContext
+  curve: FpCurve
+  componentId: string
+  footprintPlacement: FootprintPlacement
+  courtyardRoutes: CourtyardRoute[]
+}) {
+  const { ctx, curve, componentId, footprintPlacement, courtyardRoutes } =
+    params
+  if (!ctx.k2cMatPcb) return
+
+  const renderLayer = mapKicadLayerToPcbRenderLayer(curve.layer)
+  if (!isPcbAnnotationRenderLayer(renderLayer)) return
+
+  const points = getCurvePoints(curve)
+  if (!points) return
+
+  const transformLocalPoint = (point: Point) => {
+    const rotated = rotatePoint({
+      point,
+      ccwRotationDegrees: -footprintPlacement.componentCcwRotationDegrees,
+    })
+    return {
+      x: footprintPlacement.kicadComponentPos.x + rotated.x,
+      y: footprintPlacement.kicadComponentPos.y + rotated.y,
+    }
+  }
+
+  const route = approximateCubicBezierPoints({
+    start: transformLocalPoint(points.start),
+    control1: transformLocalPoint(points.control1),
+    control2: transformLocalPoint(points.control2),
+    end: transformLocalPoint(points.end),
+    segmentLength: 0.1,
+    minSegments: 8,
+  }).map((point) => applyToPoint(ctx.k2cMatPcb!, point))
+
+  const layer = mapTextLayer(curve.layer)
+  const strokeWidth = getGraphicStrokeWidth(curve)
+
+  insertFootprintRoute({
+    ctx,
+    componentId,
+    layer,
+    renderLayer,
+    route,
     strokeWidth,
     courtyardRoutes,
   })
