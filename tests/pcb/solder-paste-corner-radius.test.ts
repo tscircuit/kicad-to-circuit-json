@@ -1,7 +1,7 @@
 import { beforeAll, expect, test } from "bun:test"
 import "bun-match-svg"
 import { createCanvas, SvgExportFlag } from "@napi-rs/canvas"
-import { CircuitToCanvasDrawer } from "circuit-to-canvas"
+import { CircuitToCanvasDrawer } from "circuit-to-canvas-rounded-paste"
 import { KicadFootprintToCircuitJsonConverter } from "../../lib"
 
 const converter = new KicadFootprintToCircuitJsonConverter()
@@ -23,13 +23,18 @@ beforeAll(async () => {
   ctx.fillRect(0, 0, 1000, 400)
   const drawer = new CircuitToCanvasDrawer(canvas)
   drawer.setCameraBounds({ minX: -7, maxX: 7, minY: -2.8, maxY: 2.8 })
-  drawer.drawElements(converter.getOutput(), {
-    drawBoardMaterial: false,
-    drawSolderPaste: true,
-    drawSolderPasteTop: true,
-    drawSolderPasteBottom: true,
-    layers: ["top_copper", "bottom_copper"],
-  })
+  drawer.drawElements(
+    converter
+      .getOutput()
+      .filter((element) => element.type === "pcb_solder_paste"),
+    {
+      drawBoardMaterial: false,
+      drawSolderPaste: true,
+      drawSolderPasteTop: true,
+      drawSolderPasteBottom: true,
+      layers: ["top_copper", "bottom_copper"],
+    },
+  )
   ctx.fillStyle = "#fff"
   ctx.font = "20px sans-serif"
   ctx.fillText(
