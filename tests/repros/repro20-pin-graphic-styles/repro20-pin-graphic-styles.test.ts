@@ -181,16 +181,123 @@ const kicadPinShapes: KicadPinShapes[] = [
   },
 ]
 
+// U2 alone, with pin numbers 1 mm and pin names 2 mm high, in a project whose
+// pin symbol size is 0 (Schematic Setup > Formatting > Pin symbol size).
+// KiCad then sizes the marks from the pin texts instead of the pin symbol
+// size. Two pins differ: the name of the clock pin has a text size of 0, and
+// the number of the inverted_clock pin has no text size, which KiCad reads as
+// its default of 1.27 mm.
+const pinTextSizedMarksFileNames = [
+  "pin-text-sized-marks.kicad_sch",
+  "pin-text-sized-marks.kicad_pro",
+]
+
+// The shapes KiCad 10.0.1 draws for the pins of that U2 (kicad-cli sch export
+// svg of the sheet beside its project file), written like kicadPinShapes. A
+// bubble has a radius of half the height of the pin number: 0.5 mm, and
+// 0.635 mm on the inverted_clock pin. A clock triangle is as wide and deep as
+// the pin name is high: 2 mm, and 1 mm on the clock pin, whose name has a size
+// of 0, so KiCad takes the height of its number instead.
+const kicadShapesWithPinTextSizedMarks = [
+  "(58.42, 33.02) (63.5, 33.02)",
+  "circle (63, 35.56) r 0.5",
+  "(58.42, 35.56) (62.5, 35.56)",
+  "(58.42, 38.1) (63.5, 38.1)",
+  "(63.5, 37.6) (64.5, 38.1) (63.5, 38.6)",
+  "circle (62.865, 40.64) r 0.635",
+  "(58.42, 40.64) (62.23, 40.64)",
+  "(63.5, 39.64) (65.5, 40.64) (63.5, 41.64)",
+  "(58.42, 43.18) (63.5, 43.18)",
+  "(62.5, 43.18) (62.5, 42.18) (63.5, 43.18)",
+  "(99.06, 33.02) (104.14, 33.02)",
+  "(99.06, 32.02) (97.06, 33.02) (99.06, 34.02)",
+  "(99.06, 33.02) (100.06, 32.02) (100.06, 33.02)",
+  "(99.06, 35.56) (104.14, 35.56)",
+  "(99.06, 34.56) (100.06, 35.56)",
+  "(99.06, 37.1) (101.06, 38.1) (99.06, 39.1)",
+  "(101.06, 38.1) (104.14, 38.1)",
+  "(99.06, 40.64) (104.14, 40.64)",
+  "(98.56, 41.14) (99.56, 40.14)",
+  "(98.56, 40.14) (99.56, 41.14)",
+]
+
+// The shapes KiCad 10.0.1 draws for the pins of that U2 when its project sets
+// a pin symbol size of 50 mils (1.27 mm) instead of 0: every mark is that
+// size, whatever the pin texts.
+const pinSymbolSizeMils = 50
+const kicadShapesWithPinSymbolSize = [
+  "(58.42, 33.02) (63.5, 33.02)",
+  "circle (62.23, 35.56) r 1.27",
+  "(58.42, 35.56) (60.96, 35.56)",
+  "(58.42, 38.1) (63.5, 38.1)",
+  "(63.5, 36.83) (66.04, 38.1) (63.5, 39.37)",
+  "circle (62.23, 40.64) r 1.27",
+  "(58.42, 40.64) (60.96, 40.64)",
+  "(63.5, 39.37) (66.04, 40.64) (63.5, 41.91)",
+  "(58.42, 43.18) (63.5, 43.18)",
+  "(60.96, 43.18) (60.96, 40.64) (63.5, 43.18)",
+  "(99.06, 33.02) (104.14, 33.02)",
+  "(99.06, 31.75) (96.52, 33.02) (99.06, 34.29)",
+  "(99.06, 33.02) (101.6, 30.48) (101.6, 33.02)",
+  "(99.06, 35.56) (104.14, 35.56)",
+  "(99.06, 33.02) (101.6, 35.56)",
+  "(99.06, 36.83) (101.6, 38.1) (99.06, 39.37)",
+  "(101.6, 38.1) (104.14, 38.1)",
+  "(99.06, 40.64) (104.14, 40.64)",
+  "(97.79, 41.91) (100.33, 39.37)",
+  "(97.79, 39.37) (100.33, 41.91)",
+]
+
+// Pin symbol sizes outside the 0 to 1000 mils KiCad accepts from a project.
+// With either of them as the pin symbol size of pin-text-sized-marks.kicad_pro,
+// KiCad 10.0.1 draws that U2 as with its default of 25 mils: the shapes of U2
+// in kicadPinShapes.
+const pinSymbolSizesOutsideKicadRangeMils = [2000, -5]
+
+// A symbol that is one input_low pin and nothing else. KiCad 10.0.1 draws its
+// pin line 5.08 mm long and the slope of its mark 1.27 mm above the pin line.
+const pinMarkInSymbolSizeFileName = "pin-mark-in-symbol-size.kicad_sch"
+
 const svgContents = (svg: string) =>
   svg.replace(/^[\s\S]*?<svg\b[^>]*>/, "").replace(/<\/svg>\s*$/, "")
 
-async function readFixture() {
-  return Bun.file(new URL(`./${fixtureFileName}`, import.meta.url)).text()
+async function readFixture(fileName = fixtureFileName) {
+  return Bun.file(new URL(`./${fileName}`, import.meta.url)).text()
 }
 
-async function importFixture() {
+async function importFixture(fileNames = [fixtureFileName]) {
+  const files: { fileName: string; content: string }[] = []
+  for (const fileName of fileNames) {
+    files.push({ fileName, content: await readFixture(fileName) })
+  }
+
+  return importFiles(files)
+}
+
+/**
+ * pin-text-sized-marks.kicad_sch in a project whose pin symbol size is the
+ * given one instead of 0.
+ */
+async function importPinTextSizedMarksWithPinSymbolSize(
+  projectPinSymbolSizeMils: number,
+) {
+  const sheetFileName = pinTextSizedMarksFileNames[0]!
+  const projectFileName = pinTextSizedMarksFileNames[1]!
+  const kicadProject = {
+    schematic: { drawing: { pin_symbol_size: projectPinSymbolSizeMils } },
+  }
+
+  return importFiles([
+    { fileName: sheetFileName, content: await readFixture(sheetFileName) },
+    { fileName: projectFileName, content: JSON.stringify(kicadProject) },
+  ])
+}
+
+function importFiles(files: { fileName: string; content: string }[]) {
   const converter = new KicadToCircuitJsonConverter()
-  converter.addFile(fixtureFileName, await readFixture())
+  for (const file of files) {
+    converter.addFile(file.fileName, file.content)
+  }
   converter.runUntilFinished()
 
   return {
@@ -293,8 +400,10 @@ function getImportedShapes({
     if (element.type === "schematic_circle") {
       const centerOnSheet = toSheet(element.center)
       const radiusOnSheet = element.radius / schematicUnitsPerMillimetre
+      let filling = ""
+      if (element.is_filled) filling = " filled"
       shapes.push(
-        `circle ${formatStroke([centerOnSheet])} r ${formatMillimetres(radiusOnSheet)}`,
+        `circle ${formatStroke([centerOnSheet])} r ${formatMillimetres(radiusOnSheet)}${filling}`,
       )
     }
   }
@@ -365,13 +474,66 @@ test("repro20: snapshots pin graphic styles beside KiCad's own drawing", async (
   )
 }, 30_000)
 
-test.failing("repro20: draws the bubbles and marks of every pin graphic style like KiCad", async () => {
+test("repro20: draws the bubbles and marks of every pin graphic style like KiCad", async () => {
   const importedFixture = await importFixture()
 
   expect(getPinsDrawnUnlikeKicad(importedFixture)).toEqual([])
+  const isBubble = (shape: string) => shape.startsWith("circle")
+  expect(
+    getImportedShapes({ ...importedFixture, reference: "U1" }).filter(isBubble),
+  ).toEqual(getKicadShapes("U1").filter(isBubble))
   for (const reference of ["U2", "U3"]) {
     expect(getImportedShapes({ ...importedFixture, reference })).toEqual(
       getKicadShapes(reference),
     )
   }
+})
+
+test("repro20: sizes the marks from the pin texts when the project's pin symbol size is 0", async () => {
+  const importedFixture = await importFixture(pinTextSizedMarksFileNames)
+
+  expect(getImportedShapes({ ...importedFixture, reference: "U2" })).toEqual(
+    [...kicadShapesWithPinTextSizedMarks].sort(),
+  )
+})
+
+test("repro20: sizes the marks with the project's pin symbol size", async () => {
+  const importedFixture =
+    await importPinTextSizedMarksWithPinSymbolSize(pinSymbolSizeMils)
+
+  expect(getImportedShapes({ ...importedFixture, reference: "U2" })).toEqual(
+    [...kicadShapesWithPinSymbolSize].sort(),
+  )
+})
+
+test("repro20: uses KiCad's default pin symbol size for a project size outside 0 to 1000 mils", async () => {
+  for (const pinSymbolSizeOutsideRangeMils of pinSymbolSizesOutsideKicadRangeMils) {
+    const importedFixture = await importPinTextSizedMarksWithPinSymbolSize(
+      pinSymbolSizeOutsideRangeMils,
+    )
+
+    expect(getImportedShapes({ ...importedFixture, reference: "U2" })).toEqual(
+      getKicadShapes("U2"),
+    )
+  }
+})
+
+test("repro20: counts the pin marks in the size of the symbol", async () => {
+  const { imported, sheetToSchematic } = await importFixture([
+    pinMarkInSymbolSizeFileName,
+  ])
+  const schematicComponent = imported.find(
+    (element) => element.type === "schematic_component",
+  )
+  if (schematicComponent?.type !== "schematic_component") {
+    throw new Error("Expected the import to place the symbol")
+  }
+  const schematicUnitsPerMillimetre = Math.abs(sheetToSchematic.a)
+
+  expect(
+    schematicComponent.size.width / schematicUnitsPerMillimetre,
+  ).toBeCloseTo(5.08, 4)
+  expect(
+    schematicComponent.size.height / schematicUnitsPerMillimetre,
+  ).toBeCloseTo(1.27, 4)
 })
