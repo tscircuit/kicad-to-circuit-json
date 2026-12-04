@@ -1,4 +1,9 @@
-import type { PcbRenderLayer, PcbSmtPadPolygon } from "circuit-json"
+import type {
+  PcbRenderLayer,
+  PcbSmtPadPolygon,
+  PcbSmtPadRect,
+  PcbSmtPadRotatedRect,
+} from "circuit-json"
 import {
   type Footprint,
   type FpArc,
@@ -22,6 +27,7 @@ import {
 import { approximateArcPoints } from "../arc-utils"
 import { mapTextLayer } from "./layer-utils"
 import { assembleCourtyardContours } from "./assemble-courtyard-contours"
+import { getRightAngleTurns, normalizeRotationDegrees } from "./pad-rotation"
 
 type CourtyardRoute = { layer: "top" | "bottom"; route: Point[] }
 
@@ -128,6 +134,7 @@ export function processFootprintGraphics(params: {
     createFootprintRect({
       ctx,
       rect,
+      footprintReference: params.footprintReference,
       componentId,
       footprintPlacement,
       courtyardRoutes,
@@ -269,6 +276,7 @@ export function createFootprintLine(params: {
 export function createFootprintRect(params: {
   ctx: ConverterContext
   rect: any
+  footprintReference?: string
   componentId: string
   footprintPlacement: FootprintPlacement
   courtyardRoutes: CourtyardRoute[]
@@ -277,7 +285,13 @@ export function createFootprintRect(params: {
   if (!ctx.k2cMatPcb) return
 
   const renderLayer = mapKicadLayerToPcbRenderLayer(rect.layer)
-  if (!isPcbAnnotationRenderLayer(renderLayer)) return
+  const [copperLayer] = getLayerRefsFromLayers(rect.layer, ctx.kicadPcb)
+  if (
+    !renderLayer ||
+    (!copperLayer && !isPcbAnnotationRenderLayer(renderLayer))
+  ) {
+    return
+  }
 
   const start = rect.start || { x: 0, y: 0 }
   const end = rect.end || { x: 0, y: 0 }
@@ -304,7 +318,60 @@ export function createFootprintRect(params: {
   const layer = mapTextLayer(rect.layer)
   const width = Math.abs(end.x - start.x)
   const height = Math.abs(end.y - start.y)
-  const strokeWidth = getGraphicStrokeWidth(rect)
+  const strokeWidth = getGraphicStrokeWidth(rect, copperLayer ? 0 : undefined)
+  const normalizedRotation = normalizeRotationDegrees(
+    footprintPlacement.componentCcwRotationDegrees,
+  )
+
+  if (copperLayer) {
+    if (strokeWidth > 0) {
+      ctx.warnings ??= []
+      ctx.warnings.push(
+        `Footprint ${params.footprintReference ?? componentId}: copper rectangle outline stroke (${strokeWidth}mm) on ${rect.layer?.names.join(" ")} is not supported and was not imported.`,
+      )
+    }
+    if (rect.fill !== true || width <= 0 || height <= 0) return
+
+    const rightAngleTurns = getRightAngleTurns(normalizedRotation)
+    if (rightAngleTurns !== null) {
+      const swapAxes = Math.abs(rightAngleTurns) % 2 === 1
+      const copperRect: Omit<PcbSmtPadRect, "type" | "pcb_smtpad_id"> = {
+        pcb_component_id: componentId,
+        shape: "rect",
+        x: centerPos.x,
+        y: centerPos.y,
+        width: swapAxes ? height : width,
+        height: swapAxes ? width : height,
+        layer: copperLayer,
+        port_hints: [],
+      }
+      ctx.db.pcb_smtpad.insert(copperRect)
+    } else {
+      const copperRect: Omit<PcbSmtPadRotatedRect, "type" | "pcb_smtpad_id"> = {
+        pcb_component_id: componentId,
+        shape: "rotated_rect",
+        x: centerPos.x,
+        y: centerPos.y,
+        width,
+        height,
+        ccw_rotation: normalizedRotation,
+        layer: copperLayer,
+        port_hints: [],
+      }
+      ctx.db.pcb_smtpad.insert(copperRect)
+    }
+
+    const maskWarning =
+      "Copper footprint rectangle solder-mask coverage is not imported."
+    ctx.warnings ??= []
+    if (!ctx.warnings.includes(maskWarning)) {
+      ctx.warnings.push(maskWarning)
+    }
+    if (ctx.stats) {
+      ctx.stats.pads = (ctx.stats.pads ?? 0) + 1
+    }
+    return
+  }
 
   if (renderLayer.endsWith("_courtyard")) {
     ctx.db.pcb_courtyard_rect.insert({
@@ -313,7 +380,22 @@ export function createFootprintRect(params: {
       width,
       height,
       layer,
-      ccw_rotation: -footprintPlacement.componentCcwRotationDegrees,
+      ccw_rotation: normalizedRotation,
+    })
+    return
+  }
+
+  if (renderLayer.endsWith("_silkscreen") && rect.fill === true) {
+    ctx.db.pcb_silkscreen_rect.insert({
+      pcb_component_id: componentId,
+      center: centerPos,
+      width,
+      height,
+      layer,
+      stroke_width: strokeWidth,
+      is_filled: true,
+      has_stroke: strokeWidth > 0,
+      ...(normalizedRotation ? { ccw_rotation: normalizedRotation } : {}),
     })
     return
   }
