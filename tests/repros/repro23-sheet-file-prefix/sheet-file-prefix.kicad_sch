@@ -98,6 +98,18 @@
 				(justify left top)
 			)
 		)
+		(property "Revision" "B"
+			(at 7.62 46.3301 0)
+			(show_name yes)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.524 1.524)
+					(color 0 132 0 0.5)
+				)
+				(justify left top)
+			)
+		)
 		(instances
 			(project "pic_programmer"
 				(path "/2e45d1d2-c73f-46e5-98d6-3a9dc360bff5"

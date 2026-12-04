@@ -13,17 +13,16 @@ import type {
   SchematicRectangle,
   SchematicText,
   Sheet,
+  SheetProperty,
   Stroke,
   TextEffects,
 } from "kicadts"
 import { applyToPoint } from "transformation-matrix"
 import { ConverterStage } from "../../types"
 import { parseKicadOverlineText } from "../../utils/parse-kicad-overline-text"
+import { getCssTextColorFromKicadColor } from "./utils/getCssTextColorFromKicadColor"
 import { getSchematicFontSize } from "./utils/getSchematicFontSize"
-import {
-  getSheetFieldKind,
-  type SheetFieldKind,
-} from "./utils/getSheetFieldKind"
+import { getSheetFieldKind } from "./utils/getSheetFieldKind"
 import { getSheetFieldShownText } from "./utils/getSheetFieldShownText"
 
 const GRAPHIC_COLOR = "rgb(0, 0, 132)"
@@ -192,7 +191,7 @@ export class CollectSchematicAnnotationsStage extends ConverterStage {
       if (!shownText) continue
 
       this.insertText(shownText, property.at, property.effects, {
-        color: getSheetFieldColor(getSheetFieldKind(property.key)),
+        color: getSheetFieldColor(property),
       })
     }
 
@@ -426,7 +425,14 @@ const getSchematicPointKey = ({ x, y }: Point): string =>
 const decodeKicadText = (text: string): string =>
   text.replaceAll("{slash}", "/")
 
-const getSheetFieldColor = (fieldKind: SheetFieldKind): string => {
+// KiCad draws a field in a color of its own if it has one
+// (SCH_FIELD::GetFieldColor), otherwise in the color of its layer
+// (SCH_PAINTER::getRenderColor).
+const getSheetFieldColor = (property: SheetProperty): string => {
+  const ownColor = getCssTextColorFromKicadColor(property.effects?.font?.color)
+  if (ownColor) return ownColor
+
+  const fieldKind = getSheetFieldKind(property.key)
   if (fieldKind === "sheet_name") return SHEET_NAME_COLOR
   if (fieldKind === "sheet_filename") return SHEET_FILENAME_COLOR
 

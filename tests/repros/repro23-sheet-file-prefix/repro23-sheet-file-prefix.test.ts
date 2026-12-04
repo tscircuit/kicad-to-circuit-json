@@ -8,20 +8,23 @@ import { takeKicadSnapshot } from "../../fixtures/take-kicad-snapshot"
 // Two hierarchical sheets:
 // - pic_sockets, the sheet of pic_programmer (KiCad's demos) as it is: its
 //   name and file fields do not show their names.
-// - named_sockets, the same sheet with show_name on both fields, and a user
-//   field Owner that shows its name too.
+// - named_sockets, the same sheet with show_name on both fields, and two user
+//   fields that show their names too: Owner, and Revision, which has a color
+//   of its own, (color 0 132 0 0.5).
 const fixtureFileName = "sheet-file-prefix.kicad_sch"
 const fixtureSheetNames = ["pic_sockets", "named_sockets"]
 
 // The texts KiCad 10.0.1 draws for the sheet fields, in file order, and the
 // colors it draws them in: #006464 for a sheet name, #725600 for a sheet file
-// name and #840084 for any other sheet field.
+// name and #840084 for any other sheet field, unless the field has a color of
+// its own. Revision is drawn in its own color, #008400, solid.
 const kicadSheetFieldTexts = [
   { text: "pic_sockets", color: "rgb(0, 100, 100)" },
   { text: "File: pic_sockets.kicad_sch", color: "rgb(114, 86, 0)" },
   { text: "Sheetname: named_sockets", color: "rgb(0, 100, 100)" },
   { text: "Sheetfile: named_sockets.kicad_sch", color: "rgb(114, 86, 0)" },
   { text: "Owner: bench", color: "rgb(132, 0, 132)" },
+  { text: "Revision: B", color: "rgb(0, 132, 0)" },
 ]
 
 const svgContents = (svg: string) =>
@@ -103,7 +106,7 @@ test("repro23: snapshots sheet fields beside KiCad's own drawing", async () => {
   <g fill="white" font-family="sans-serif" font-size="19">
     <text x="16" y="27">Native KiCad</text>
     <text x="${panelWidth + 16}" y="27">Imported: ${importedSummary}</text>
-    <text x="16" y="53" font-size="15">Right: pic_sockets from pic_programmer, its fields without their names. Left: the same sheet with show_name on its fields and a user field Owner</text>
+    <text x="16" y="53" font-size="15">Right: pic_sockets from pic_programmer, its fields without their names. Left: the same sheet with show_name on its fields and user fields Owner and Revision, which has its own color</text>
   </g>
   <rect x="0" y="72" width="${panelWidth}" height="${panelHeight}" fill="#f5f1ed"/>
   <svg x="0" y="72" width="${panelWidth}" height="${panelHeight}" viewBox="${kicadViewBox}" preserveAspectRatio="xMidYMid meet">${svgContents(kicadSvg)}</svg>
