@@ -24,10 +24,12 @@ import {
 } from "transformation-matrix"
 import type { ConverterContext } from "../../types"
 import { parseKicadOverlineText } from "../../utils/parse-kicad-overline-text"
+import { getCssTextColorFromKicadColor } from "./utils/getCssTextColorFromKicadColor"
 import { getPinDecorationSizes } from "./utils/getPinDecorationSizes"
 import { getPinGraphicStyleShapes } from "./utils/getPinGraphicStyleShapes"
 import { getPinTextPlacements } from "./utils/getPinTextPlacements"
 import { getSchematicFontSize } from "./utils/getSchematicFontSize"
+import { getSymbolFieldTextPlacement } from "./utils/getSymbolFieldTextPlacement"
 
 const SYMBOL_STROKE_COLOR = "rgb(132, 0, 0)"
 const SYMBOL_FILL_COLOR = "rgb(255, 255, 194)"
@@ -284,7 +286,7 @@ export const emitKicadSymbolGeometry = ({
   emitFillableGeometry("foreground")
 
   for (const text of symbolParts.flatMap((symbolPart) => symbolPart.texts)) {
-    emitSymbolText({ ctx, text, transform, scaleFactor })
+    emitSymbolText({ ctx, instance, text, transform, scaleFactor })
   }
 
   if (transformedBoundsPoints.length === 0) {
@@ -485,15 +487,22 @@ const emitArc = (params: {
 
 const emitSymbolText = (params: {
   ctx: ConverterContext
+  instance: SchematicSymbol
   text: SymbolText
   transform: Matrix
   scaleFactor: number
 }) => {
-  const { ctx, text, transform, scaleFactor } = params
-  if (!text.value) return
+  const { ctx, instance, text, transform, scaleFactor } = params
+  if (!text.value || text.effects?.hiddenText) return
 
+  const label = parseKicadOverlineText(text.value)
+  const placement = getSymbolFieldTextPlacement({
+    instance,
+    property: text,
+  })
   ctx.db.schematic_text.insert({
-    text: text.value,
+    text: label.text,
+    ...(label.textParts ? { text_parts: label.textParts } : {}),
     font_size: Math.max(
       0.05,
       getSchematicFontSize({
@@ -502,9 +511,10 @@ const emitSymbolText = (params: {
       }),
     ),
     position: applyToPoint(transform, text.at ?? { x: 0, y: 0 }),
-    rotation: -(text.at?.angle ?? 0),
-    anchor: "center",
-    color: SYMBOL_STROKE_COLOR,
+    ...placement,
+    color:
+      getCssTextColorFromKicadColor(text.effects?.font?.color) ??
+      SYMBOL_STROKE_COLOR,
   })
 }
 
