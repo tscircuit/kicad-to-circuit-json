@@ -204,7 +204,7 @@ test("repro21: snapshots schematic text boxes beside KiCad's own drawing", async
   await expect(snapshot).toMatchSvgSnapshot(import.meta.path, "text-boxes")
 }, 30_000)
 
-test.failing("repro21: draws the border of every text box where KiCad draws it", async () => {
+test("repro21: draws the border of every text box where KiCad draws it", async () => {
   const { imported, schematicToSheet } = await importFixture()
 
   expect(getBordersOnSheet(imported, schematicToSheet)).toEqual(kicadBorders)
@@ -215,7 +215,7 @@ test.failing("repro21: draws the border of every text box where KiCad draws it",
   expect(cellBorderColors).toEqual(Array(6).fill(kicadCellBorderColor))
 })
 
-test.failing("repro21: writes the text of every text box where KiCad attaches it", async () => {
+test("repro21: writes the text of every text box where KiCad attaches it", async () => {
   const { imported, schematicToSheet } = await importFixture()
 
   expect(getTextsOnSheet(imported, schematicToSheet)).toEqual(kicadTexts)
