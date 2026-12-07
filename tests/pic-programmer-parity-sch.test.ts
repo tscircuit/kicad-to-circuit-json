@@ -174,8 +174,8 @@ test("kicad-to-circuit-json: pic_programmer schematic", async () => {
   expect(
     schematicTexts.some(
       (text) =>
-        text.text === "pic_sockets.kicad_sch" &&
-        text.color === "rgb(132, 0, 0)",
+        text.text === "File: pic_sockets.kicad_sch" &&
+        text.color === "rgb(114, 86, 0)",
     ),
   ).toBe(true)
   expect(

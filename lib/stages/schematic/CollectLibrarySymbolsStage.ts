@@ -14,11 +14,19 @@ import {
   emitKicadSymbolGeometry,
   getPinsForSymbolInstance,
 } from "./emitKicadSymbolGeometry"
+import { getKicadTextColor } from "./utils/getKicadTextColor"
 import { getSchematicFontSize } from "./utils/getSchematicFontSize"
 import { getSymbolFieldTextPlacement } from "./utils/getSymbolFieldTextPlacement"
 import { getSymbolSheetInstance } from "./utils/getSymbolSheetInstance"
 import { getSymbolUnitSuffix } from "./utils/getSymbolUnitSuffix"
 import { inferSymbolName } from "./utils/inferSymbolName"
+
+const REFERENCE_AND_VALUE_TEXT_COLOR = "rgb(132, 0, 0)"
+// KiCad draws a symbol field other than Reference and Value on its fields
+// layer (SCH_FIELD::GetDefaultLayer in eeschema/sch_field.cpp), which is
+// rgb(132, 0, 132) in KiCad's default colour theme
+// (common/settings/builtin_color_themes.h).
+const FIELD_TEXT_COLOR = "rgb(132, 0, 132)"
 
 /**
  * CollectLibrarySymbolsStage extracts KiCad schematic symbols and creates:
@@ -81,8 +89,14 @@ export class CollectLibrarySymbolsStage extends ConverterStage {
     if (!uuid) return
 
     const symbolName = inferSymbolName({ libId, reference, rotation })
+    // A symbol edited in the schematic keeps its edited copy in lib_symbols
+    // under a new name, which KiCad writes on the placed symbol as lib_name.
+    // KiCad draws a placed symbol with the lib_symbols entry named by its
+    // lib_name when it has one, else by its lib_id
+    // (SCH_SYMBOL::GetSchSymbolLibraryName).
+    const libSymbolName = symbol.libraryName || libId
     const libSymbol = this.ctx.kicadSch?.libSymbols?.symbols?.find(
-      (librarySymbol) => librarySymbol.libraryId === libId,
+      (librarySymbol) => librarySymbol.libraryId === libSymbolName,
     )
 
     const inserted = this.ctx.db.schematic_component.insert({
@@ -252,17 +266,21 @@ export class CollectLibrarySymbolsStage extends ConverterStage {
     if (!this.ctx.k2cMatSch) return
 
     for (const property of symbol.properties) {
-      if (
-        property.hidden ||
-        property.effects?.hiddenText ||
-        !property.value ||
-        (property.key !== "Reference" && property.key !== "Value")
-      ) {
-        continue
-      }
+      if (property.hidden || property.effects?.hiddenText) continue
 
+      // KiCad draws every field of a symbol that is not hidden and whose text
+      // is not empty, and writes a field set to show its name as
+      // "<name>: <text>" (SCH_FIELD::Plot and SCH_FIELD::GetShownText in
+      // eeschema/sch_field.cpp).
       let text = property.value
       if (property.key === "Reference") text = referenceText
+      if (property.showName) text = `${property.key}: ${text}`
+      if (!text) continue
+
+      let themeColor = FIELD_TEXT_COLOR
+      if (property.key === "Reference" || property.key === "Value") {
+        themeColor = REFERENCE_AND_VALUE_TEXT_COLOR
+      }
 
       const textSize = property.effects?.font?.size
       this.ctx.db.schematic_text.insert({
@@ -282,7 +300,10 @@ export class CollectLibrarySymbolsStage extends ConverterStage {
           property.at ?? symbol.at ?? { x: 0, y: 0 },
         ),
         ...getSymbolFieldTextPlacement({ instance: symbol, property }),
-        color: "rgb(132, 0, 0)",
+        color: getKicadTextColor({
+          fontColor: property.effects?.font?.color,
+          themeColor,
+        }),
       })
     }
   }

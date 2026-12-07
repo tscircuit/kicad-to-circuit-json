@@ -96,6 +96,20 @@ export function processSolderPaste({
         shape: "circle",
         radius: diameter / 2,
       }
+    } else if (
+      pad.shape === "roundrect" &&
+      radius !== Math.min(width, height) / 2
+    ) {
+      aperture = {
+        ...base,
+        ...getPadShape({
+          shape: "rect",
+          width,
+          height,
+          ccwRotationDegrees: pad.at?.angle,
+        }),
+        corner_radius: radius,
+      }
     } else {
       aperture = {
         ...base,

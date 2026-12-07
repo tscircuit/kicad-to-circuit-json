@@ -1,0 +1,127 @@
+(kicad_sch
+	(version 20260101)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "2e45d1d2-c73f-46e5-98d6-3a9dc360bff5")
+	(paper "User" 114.3 50.8)
+	(lib_symbols)
+	(sheet
+		(at 68.58 7.62)
+		(size 39.37 30.48)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "00000000-0000-0000-0000-00004804a5e2")
+		(property "Sheetname" "pic_sockets"
+			(at 68.58 6.8575 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.524 1.524)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "pic_sockets.kicad_sch"
+			(at 68.58 38.7101 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.524 1.524)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pic_programmer"
+				(path "/2e45d1d2-c73f-46e5-98d6-3a9dc360bff5"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 7.62 7.62)
+		(size 39.37 30.48)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "2a6c7a4e-3c0f-4d8e-9a51-6f1e2b7d9c30")
+		(property "Sheetname" "named_sockets"
+			(at 7.62 6.8575 0)
+			(show_name yes)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.524 1.524)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "named_sockets.kicad_sch"
+			(at 7.62 38.7101 0)
+			(show_name yes)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.524 1.524)
+				)
+				(justify left top)
+			)
+		)
+		(property "Owner" "bench"
+			(at 7.62 42.5201 0)
+			(show_name yes)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.524 1.524)
+				)
+				(justify left top)
+			)
+		)
+		(property "Revision" "B"
+			(at 7.62 46.3301 0)
+			(show_name yes)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.524 1.524)
+					(color 0 132 0 0.5)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pic_programmer"
+				(path "/2e45d1d2-c73f-46e5-98d6-3a9dc360bff5"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)
