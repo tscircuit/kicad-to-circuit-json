@@ -92,7 +92,7 @@ test("repro24: snapshots a sheet with a hidden file name beside KiCad's own draw
   await expect(snapshot).toMatchSvgSnapshot(import.meta.path, "sheet-fields")
 }, 30_000)
 
-test.failing("repro24: leaves out a sheet field hidden with (hide yes) on its property", async () => {
+test("repro24: leaves out a sheet field hidden with (hide yes) on its property", async () => {
   const imported = await importFixture()
 
   expect(getSheetFieldTexts(imported)).toEqual(kicadSheetFieldTexts)

@@ -175,7 +175,12 @@ export class CollectSchematicAnnotationsStage extends ConverterStage {
     })
 
     for (const property of sheet.properties) {
-      if (!property.at || property.effects?.hiddenText) continue
+      // KiCad 10 hides a field with (hide yes) on its property
+      // (parseSchField: field->SetVisible( !parseBool() )); KiCad 7 to 9
+      // wrote hide inside the field's effects.
+      if (!property.at || property.hidden || property.effects?.hiddenText) {
+        continue
+      }
 
       const shownText = getSheetFieldShownText(property)
       if (!shownText) continue
