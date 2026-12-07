@@ -20,7 +20,7 @@ import type {
 import { applyToPoint } from "transformation-matrix"
 import { ConverterStage } from "../../types"
 import { parseKicadOverlineText } from "../../utils/parse-kicad-overline-text"
-import { getCssTextColorFromKicadColor } from "./utils/getCssTextColorFromKicadColor"
+import { getKicadTextColor } from "./utils/getKicadTextColor"
 import { getSchematicFontSize } from "./utils/getSchematicFontSize"
 import { getSchematicTextAnchor } from "./utils/getSchematicTextAnchor"
 import { getSheetFieldKind } from "./utils/getSheetFieldKind"
@@ -421,18 +421,15 @@ const getSchematicPointKey = ({ x, y }: Point): string =>
 const decodeKicadText = (text: string): string =>
   text.replaceAll("{slash}", "/")
 
-// KiCad draws a field in a color of its own if it has one
-// (SCH_FIELD::GetFieldColor), otherwise in the color of its layer
-// (SCH_PAINTER::getRenderColor).
+// The theme color of a sheet field is the color of its kind's layer
+// (SCH_FIELD::GetDefaultLayer); a color of its own wins over it.
 const getSheetFieldColor = (property: SheetProperty): string => {
-  const ownColor = getCssTextColorFromKicadColor(property.effects?.font?.color)
-  if (ownColor) return ownColor
-
   const fieldKind = getSheetFieldKind(property.key)
-  if (fieldKind === "sheet_name") return SHEET_NAME_COLOR
-  if (fieldKind === "sheet_filename") return SHEET_FILENAME_COLOR
+  let themeColor = SHEET_FIELD_COLOR
+  if (fieldKind === "sheet_name") themeColor = SHEET_NAME_COLOR
+  if (fieldKind === "sheet_filename") themeColor = SHEET_FILENAME_COLOR
 
-  return SHEET_FIELD_COLOR
+  return getKicadTextColor({ font: property.effects?.font, themeColor })
 }
 
 const angleToAnchorSide = (

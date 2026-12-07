@@ -301,7 +301,7 @@ export class CollectLibrarySymbolsStage extends ConverterStage {
         ),
         ...getSymbolFieldTextPlacement({ instance: symbol, property }),
         color: getKicadTextColor({
-          fontColor: property.effects?.font?.color,
+          font: property.effects?.font,
           themeColor,
         }),
       })
