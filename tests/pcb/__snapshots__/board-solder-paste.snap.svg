@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="160">
+	<rect fill="#111" width="960" height="160"/>
+	<path fill="#696969" transform="translate(120 80)" d="M-60 -25L60 -25L60 25L-60 25L-60 -25Z"/>
+	<path fill="#696969" transform="translate(360 80)" d="M-70 -35L70 -35L70 35L-70 35L-70 -35Z"/>
+	<path fill="#696969" transform="translate(600 80)" d="M-80 -40L80 -40L80 40L-80 40L-80 -40Z"/>
+	<path fill="#696969" transform="translate(840 80)" d="M-70 -30L70 -30L70 30L-70 30L-70 -30Z"/>
+</svg>
