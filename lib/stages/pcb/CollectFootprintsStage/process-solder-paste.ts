@@ -48,11 +48,22 @@ export function processSolderPaste({
   let margin = 0
   let ratio = 0
   if (hasCopper) {
-    margin = pad.solderPasteMargin ?? footprint.solderPasteMargin?.value ?? 0
+    // KiCad files through 20240201 use a local zero to mean "inherit".
+    const version = ctx.kicadPcb?.version
+    const local = (value: number | undefined) =>
+      version !== undefined && version <= 20240201 && value === 0
+        ? undefined
+        : value
+    margin =
+      local(pad.solderPasteMargin) ??
+      local(footprint.solderPasteMargin?.value) ??
+      ctx.kicadPcb?.setup?.padToPasteClearance ??
+      0
     ratio =
-      pad.solderPasteMarginRatio ??
-      footprint.solderPasteMarginRatio?.value ??
-      footprint.solderPasteRatio?.value ??
+      local(pad.solderPasteMarginRatio) ??
+      local(footprint.solderPasteMarginRatio?.value) ??
+      local(footprint.solderPasteRatio?.value) ??
+      ctx.kicadPcb?.setup?.padToPasteClearanceRatio ??
       0
   }
   const marginX = margin + size.width * ratio
