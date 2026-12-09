@@ -15,7 +15,9 @@ import type {
 import {
   type Footprint,
   type FootprintPad,
+  PadPrimitiveGrArc,
   PadPrimitiveGrCircle,
+  PadPrimitiveGrLine,
   PadPrimitiveGrPoly,
 } from "kicadts"
 import { applyToPoint } from "transformation-matrix"
@@ -31,6 +33,10 @@ import {
 } from "../layer-mapping"
 import { getSourcePortIdForPad } from "../pad-source-port-id"
 import { createCustomPlatedHole } from "./create-custom-plated-hole"
+import {
+  getCustomPadArcContours,
+  getCustomPadLineContours,
+} from "./custom-pad-copper-outline"
 import {
   attachPadPolygonContours,
   getCustomPadPolygonContours,
@@ -126,8 +132,8 @@ export function processPad({
   const globalPos = applyToPoint(ctx.k2cMatPcb, padKicadPos)
 
   const size = {
-    x: pad.size?.width || 1,
-    y: pad.size?.height || 1,
+    x: pad.size?.width ?? 1,
+    y: pad.size?.height ?? 1,
   }
   const drill = pad.drill
   const mappedCopperLayers =
@@ -316,60 +322,72 @@ export function createSmdPad({
       if (y > primMaxY) primMaxY = y
     }
 
-    // Look for graphics primitives (gr_poly, gr_circle, etc.)
+    const defaultPrimitiveWidth = pad.primitives?.width
+    const insertCustomPolygonContours = (rawContours: PolygonContour[]) => {
+      const polygonContours: PolygonContour[] = []
+
+      for (const rawContour of rawContours) {
+        const contourPoints: PolygonContour = []
+
+        for (const point of rawContour) {
+          const rotatedPoint = rotatePoint({
+            point,
+            ccwRotationDegrees: customPrimitiveKicadRotationDegrees,
+          })
+          const kicadPosition = {
+            x: padKicadPos.x + rotatedPoint.x,
+            y: padKicadPos.y + rotatedPoint.y,
+          }
+          const globalPoint = applyToPoint(ctx.k2cMatPcb!, kicadPosition)
+          contourPoints.push(globalPoint)
+          expandPrimBounds(globalPoint.x, globalPoint.y)
+        }
+
+        if (contourPoints.length > 0) {
+          polygonContours.push(contourPoints)
+        }
+      }
+
+      const points = polygonContours.flat()
+      if (points.length === 0) return
+
+      const smtpad: PcbSmtPadPolygonWithContours = {
+        type: "pcb_smtpad",
+        shape: "polygon",
+        pcb_component_id: componentId,
+        pcb_port_id: pcbPortId,
+        pcb_smtpad_id: getNextPcbSmtPadId(ctx),
+        layer,
+        port_hints: [pad.number.toString()],
+        points,
+      } as PcbSmtPadPolygonWithContours
+
+      const insertedPad = ctx.db.pcb_smtpad.insert(smtpad)
+      if (polygonContours.length > 1) {
+        attachPadPolygonContours(
+          insertedPad as PcbSmtPadPolygon,
+          polygonContours,
+        )
+      }
+      primitivesProcessed++
+    }
+
+    // Look for graphics primitives (gr_poly, gr_circle, gr_line, gr_arc)
     for (const primitive of primitives) {
       if (primitive instanceof PadPrimitiveGrPoly) {
-        const rawContours = getCustomPadPolygonContours(primitive)
+        insertCustomPolygonContours(getCustomPadPolygonContours(primitive))
+      }
 
-        // Extract points and transform them
-        const polygonContours: PolygonContour[] = []
+      if (primitive instanceof PadPrimitiveGrLine) {
+        insertCustomPolygonContours(
+          getCustomPadLineContours(primitive, defaultPrimitiveWidth),
+        )
+      }
 
-        for (const rawContour of rawContours) {
-          const contourPoints: PolygonContour = []
-
-          for (const point of rawContour) {
-            const rotatedPoint = rotatePoint({
-              point,
-              ccwRotationDegrees: customPrimitiveKicadRotationDegrees,
-            })
-            const kicadPosition = {
-              x: padKicadPos.x + rotatedPoint.x,
-              y: padKicadPos.y + rotatedPoint.y,
-            }
-            const globalPoint = applyToPoint(ctx.k2cMatPcb!, kicadPosition)
-            contourPoints.push(globalPoint)
-            expandPrimBounds(globalPoint.x, globalPoint.y)
-          }
-
-          if (contourPoints.length > 0) {
-            polygonContours.push(contourPoints)
-          }
-        }
-
-        const points = polygonContours.flat()
-
-        if (points.length > 0) {
-          // Create polygon SMT pad
-          const smtpad: PcbSmtPadPolygonWithContours = {
-            type: "pcb_smtpad",
-            shape: "polygon",
-            pcb_component_id: componentId,
-            pcb_port_id: pcbPortId,
-            pcb_smtpad_id: getNextPcbSmtPadId(ctx),
-            layer: layer,
-            port_hints: [pad.number.toString()],
-            points: points,
-          } as PcbSmtPadPolygonWithContours
-
-          const insertedPad = ctx.db.pcb_smtpad.insert(smtpad)
-          if (polygonContours.length > 1) {
-            attachPadPolygonContours(
-              insertedPad as PcbSmtPadPolygon,
-              polygonContours,
-            )
-          }
-          primitivesProcessed++
-        }
+      if (primitive instanceof PadPrimitiveGrArc) {
+        insertCustomPolygonContours(
+          getCustomPadArcContours(primitive, defaultPrimitiveWidth),
+        )
       }
 
       if (primitive instanceof PadPrimitiveGrCircle) {
