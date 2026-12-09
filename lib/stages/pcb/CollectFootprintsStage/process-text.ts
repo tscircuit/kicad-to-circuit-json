@@ -9,6 +9,7 @@ import { applyToPoint } from "transformation-matrix"
 import type { ConverterContext, FootprintPlacement } from "../../../types"
 import {
   isPcbTextRenderLayer,
+  mapKicadLayerToLayerRef,
   mapKicadLayerToPcbRenderLayer,
 } from "../layer-mapping"
 import { mapTextLayer } from "./layer-utils"
@@ -312,7 +313,7 @@ export function createGraphicText(params: {
       text: processedText,
       anchor_position: pos,
       anchor_alignment: anchorAlignment,
-      layer: layer,
+      layer: mapKicadLayerToLayerRef(textElement.layer),
       ccw_rotation: ccwRotation || undefined,
     } as PcbCopperText)
   }

@@ -913,7 +913,7 @@ export class CollectGraphicsStage extends ConverterStage {
         text: textValue,
         anchor_position: pos,
         anchor_alignment: anchorAlignment,
-        layer,
+        layer: mapKicadLayerToLayerRef(text.layer),
         font_size: kicadFontSize,
         font: "tscircuit2024",
         ccw_rotation: rotation || undefined,
