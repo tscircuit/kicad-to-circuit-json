@@ -19,7 +19,10 @@ type ConversionStats = NonNullable<
   ReturnType<KicadToCircuitJsonConverter["getStats"]>
 >
 type SupportedKiCadInputKind =
-  "footprint" | "pcb" | "schematic" | "symbol-library"
+  | "footprint"
+  | "pcb"
+  | "schematic"
+  | "symbol-library"
 
 const statLabels: Record<string, string> = {
   components: "Components",
