@@ -52,6 +52,7 @@ export class KicadFootprintToCircuitJsonConverter {
       warnings: [],
       stats: {},
       standaloneFootprintConversion: true,
+      referenceTextBindings: {},
     }
 
     processFootprint(this.ctx, this.ensureFootprintUuid(footprint))
@@ -82,6 +83,16 @@ export class KicadFootprintToCircuitJsonConverter {
 
   getOutputString() {
     return JSON.stringify(this.getOutput(), null, 2)
+  }
+
+  /**
+   * Bindings keyed by emitted PCB text ID. Insert the instance name between
+   * each pair of literal segments; ["", ""] is a reference-only label.
+   * Circuit JSON itself keeps concrete text for ordinary rendering.
+   */
+  getReferenceTextBindings(): Readonly<Record<string, readonly string[]>> {
+    this.runUntilFinished()
+    return this.ctx!.referenceTextBindings!
   }
 
   getWarnings() {

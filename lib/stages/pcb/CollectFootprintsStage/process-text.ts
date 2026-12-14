@@ -260,6 +260,18 @@ export function createGraphicText(params: {
     textElement.text || "",
     footprint,
   )
+  // Preserve reference roles while the parsed KiCad field is still available.
+  // Split before substituting other variables so their values remain literal.
+  const referenceTextParts = isReferenceText
+    ? ["", ""]
+    : String(textElement.text || "")
+        .split(/\$\{REFERENCE\}|%R/g)
+        .map((part) => substituteKicadVariables(part, footprint))
+  const recordReferenceBinding = (pcbTextId: string) => {
+    if (ctx.referenceTextBindings && referenceTextParts.length > 1) {
+      ctx.referenceTextBindings[pcbTextId] = referenceTextParts
+    }
+  }
 
   // Access font size from kicadts internal structure (_sxEffects._sxFont._sxSize._height)
   const kicadFontSize =
@@ -275,7 +287,7 @@ export function createGraphicText(params: {
   const anchorAlignment = mapKicadJustifyToAnchorAlignment(justify)
 
   if (renderLayer.endsWith("_silkscreen")) {
-    ctx.db.pcb_silkscreen_text.insert({
+    const silkscreenText = ctx.db.pcb_silkscreen_text.insert({
       pcb_component_id: componentId,
       font: "tscircuit2024",
       font_size: fontSize,
@@ -285,13 +297,13 @@ export function createGraphicText(params: {
       layer,
       ccw_rotation: ccwRotation || undefined,
     } as PcbSilkscreenText)
+    recordReferenceBinding(silkscreenText.pcb_silkscreen_text_id)
     return
   }
 
   if (renderLayer.endsWith("_fabrication_note")) {
-    ctx.db.pcb_fabrication_note_text.insert({
+    const fabricationText = ctx.db.pcb_fabrication_note_text.insert({
       type: "pcb_fabrication_note_text",
-      pcb_fabrication_note_text_id: "",
       pcb_component_id: componentId,
       font: "tscircuit2024",
       font_size: fontSize,
@@ -301,11 +313,12 @@ export function createGraphicText(params: {
       layer: layer,
       ccw_rotation: ccwRotation || undefined,
     } as PcbFabricationNoteText)
+    recordReferenceBinding(fabricationText.pcb_fabrication_note_text_id)
     return
   }
 
   if (renderLayer.endsWith("_copper")) {
-    ctx.db.pcb_copper_text.insert({
+    const copperText = ctx.db.pcb_copper_text.insert({
       pcb_component_id: componentId,
       font: "tscircuit2024",
       font_size: fontSize,
@@ -315,5 +328,6 @@ export function createGraphicText(params: {
       layer: layer,
       ccw_rotation: ccwRotation || undefined,
     } as PcbCopperText)
+    recordReferenceBinding(copperText.pcb_copper_text_id)
   }
 }
