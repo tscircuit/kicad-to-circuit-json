@@ -37,7 +37,7 @@ export function getSymbolFieldTextPlacement({
   property,
 }: {
   instance: SchematicSymbol
-  property: SymbolProperty
+  property: Pick<SymbolProperty, "at" | "effects">
 }): Pick<SchematicText, "rotation" | "anchor"> {
   const fieldOrientation = compose(
     createSymbolOrientationTransform(instance),
