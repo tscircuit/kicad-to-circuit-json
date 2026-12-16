@@ -22,7 +22,7 @@ const board = `(kicad_pcb (version 20260206) (generator "pcbnew")
   (segment (start 23 23) (end 33 23) (width 0.4) (layer "F.Cu") (net "SENSE"))
   (arc (start 23 27) (mid 28 29) (end 33 27) (width 0.4) (layer "F.Cu") (net "RETURN")))`
 
-test("KiCad vs tscircuit for footprints without IDs", async () => {
+test("footprints without IDs retain their copper and named connections", async () => {
   const converter = new KicadToCircuitJsonConverter()
   converter.addFile("contacts.kicad_pcb", board)
   converter.runUntilFinished()
@@ -62,4 +62,10 @@ test("KiCad vs tscircuit for footprints without IDs", async () => {
     ${reference}
     <g transform="translate(560 48)">${rendered.slice(rendered.indexOf("<svg"))}</g>
   </svg>`).toMatchSvgSnapshot(import.meta.path)
+  expect(circuitJson.filter((e) => e.type === "pcb_component")).toHaveLength(2)
+  const traces = circuitJson.filter((e) => e.type === "source_trace")
+  expect(traces.map((t) => t.connected_source_port_ids.length)).toEqual([2, 2])
+  expect(new Set(traces.flatMap((t) => t.connected_source_port_ids)).size).toBe(
+    4,
+  )
 })
