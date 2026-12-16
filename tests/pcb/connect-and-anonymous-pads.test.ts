@@ -90,7 +90,7 @@ test("connect pads are emitted as surface copper with PCB ports", () => {
   })
 })
 
-test("anonymous board-only pads keep geometry without source connectivity", () => {
+test("anonymous board-only pads retain separate contacts on their explicit SIGNAL net", () => {
   const circuitJson = convertBoard()
   const anonymousComponents = circuitJson.filter(
     (element) => element.type === "source_component" && element.name === "",
@@ -114,27 +114,38 @@ test("anonymous board-only pads keep geometry without source connectivity", () =
       anonymousComponents.map((component) => component.source_component_id),
     ).size,
   ).toBe(2)
-  expect(
-    circuitJson.filter(
-      (element) =>
-        element.type === "source_port" &&
-        anonymousComponentIds.has(element.source_component_id),
-    ),
-  ).toHaveLength(0)
-  expect(
-    circuitJson.filter(
-      (element) =>
-        element.type === "pcb_port" &&
-        anonymousPcbComponentIds.has(element.pcb_component_id),
-    ),
-  ).toHaveLength(0)
-  expect(
-    circuitJson.filter(
-      (element) =>
-        element.type === "pcb_smtpad" &&
-        anonymousPcbComponentIds.has(element.pcb_component_id),
-    ),
-  ).toHaveLength(2)
+  const signal = circuitJson.find(
+    (e) => e.type === "source_net" && e.name === "SIGNAL",
+  )
+  expect(signal).toBeDefined()
+  const pads = circuitJson.filter(
+    (e) =>
+      e.type === "pcb_smtpad" &&
+      anonymousPcbComponentIds.has(e.pcb_component_id),
+  )
+  expect(pads).toHaveLength(2)
+  const sourceIds = new Set<string>()
+  for (const pad of pads) {
+    const port = circuitJson.find(
+      (e) => e.type === "pcb_port" && e.pcb_port_id === pad.pcb_port_id,
+    )
+    expect(port.pcb_component_id).toBe(pad.pcb_component_id)
+    const source = circuitJson.find(
+      (e) =>
+        e.type === "source_port" && e.source_port_id === port.source_port_id,
+    )
+    expect(anonymousComponentIds.has(source.source_component_id)).toBe(true)
+    sourceIds.add(source.source_port_id)
+    expect(
+      circuitJson.some(
+        (e) =>
+          e.type === "source_trace" &&
+          e.connected_source_port_ids.includes(source.source_port_id) &&
+          e.connected_source_net_ids?.includes(signal.source_net_id),
+      ),
+    ).toBe(true)
+  }
+  expect(sourceIds.size).toBe(2)
 })
 
 test("trace endpoints preserve geometric shorts across different net labels", () => {
