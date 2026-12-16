@@ -1,3 +1,9 @@
+import Flatten from "@flatten-js/core"
+import {
+  getAnnulusHalves,
+  getCapsuleSize,
+  getCircleRadius,
+} from "./custom-pad-circles"
 import type {
   LayerRef,
   PcbHoleCircle,
@@ -228,8 +234,6 @@ export function processPad({
       padShape,
       layers: copperLayers,
       pcbPortId,
-      padKicadPos,
-      customPrimitiveKicadRotationDegrees,
     })
   }
 }
@@ -303,18 +307,13 @@ export function createSmdPad({
     // List of primitives already processed (to avoid duplicates if we add more types)
     let primitivesProcessed = 0
 
-    // Track the bounding box of all primitive copper so we can tell whether the
-    // anchor shape adds copper beyond the primitives (and skip it if it doesn't).
-    let primMinX = Number.POSITIVE_INFINITY
-    let primMinY = Number.POSITIVE_INFINITY
-    let primMaxX = Number.NEGATIVE_INFINITY
-    let primMaxY = Number.NEGATIVE_INFINITY
-    const expandPrimBounds = (x: number, y: number) => {
-      if (x < primMinX) primMinX = x
-      if (x > primMaxX) primMaxX = x
-      if (y < primMinY) primMinY = y
-      if (y > primMaxY) primMaxY = y
-    }
+    const anchorShape = pad.options?.anchor ?? "rect"
+    const circles = primitives.filter(
+      (primitive): primitive is PadPrimitiveGrCircle =>
+        primitive instanceof PadPrimitiveGrCircle,
+    )
+    const capsule = anchorShape === "rect" && getCapsuleSize(circles, size)
+    let anchorCovered = false
 
     // Look for graphics primitives (gr_poly, gr_circle, etc.)
     for (const primitive of primitives) {
@@ -325,6 +324,24 @@ export function createSmdPad({
         const polygonContours: PolygonContour[] = []
 
         for (const rawContour of rawContours) {
+          // A bounding box can span empty copper between primitives or
+          // across a concavity. Only suppress a proven redundant rectangle.
+          if (
+            anchorShape === "rect" &&
+            rawContours.length === 1 &&
+            rawContour.length >= 3
+          ) {
+            const outline = new Flatten.Polygon(
+              rawContour.map(({ x, y }): [number, number] => [x, y]),
+            )
+            const anchor = new Flatten.Box(
+              -size.x / 2,
+              -size.y / 2,
+              size.x / 2,
+              size.y / 2,
+            )
+            anchorCovered ||= outline.contains(new Flatten.Polygon(anchor))
+          }
           const contourPoints: PolygonContour = []
 
           for (const point of rawContour) {
@@ -338,7 +355,6 @@ export function createSmdPad({
             }
             const globalPoint = applyToPoint(ctx.k2cMatPcb!, kicadPosition)
             contourPoints.push(globalPoint)
-            expandPrimBounds(globalPoint.x, globalPoint.y)
           }
 
           if (contourPoints.length > 0) {
@@ -373,17 +389,11 @@ export function createSmdPad({
       }
 
       if (primitive instanceof PadPrimitiveGrCircle) {
-        const grCircle = primitive
-        const center = grCircle.center ?? { x: 0, y: 0 }
-        const end = grCircle.end ?? { x: 0, y: 0 }
-        const centerlineRadius = Math.sqrt(
-          (end.x - center.x) ** 2 + (end.y - center.y) ** 2,
-        )
-        const strokeWidth = grCircle.width ?? 0
-        const radius =
-          grCircle.fill === false && strokeWidth > 0
-            ? centerlineRadius + strokeWidth / 2
-            : centerlineRadius
+        if (capsule) continue
+        const center = primitive.center ?? { x: 0, y: 0 }
+        const centerlineRadius = getCircleRadius(primitive)
+        const halfStroke = (primitive.width ?? 0) / 2
+        const radius = centerlineRadius + halfStroke
 
         const rotatedCenter = rotatePoint({
           point: center,
@@ -394,8 +404,30 @@ export function createSmdPad({
           y: padKicadPos.y + rotatedCenter.y,
         }
         const globalCenter = applyToPoint(ctx.k2cMatPcb!, kicadCenterPos)
-        expandPrimBounds(globalCenter.x - radius, globalCenter.y - radius)
-        expandPrimBounds(globalCenter.x + radius, globalCenter.y + radius)
+        if (
+          primitive.fill === false &&
+          halfStroke > 0 &&
+          centerlineRadius > halfStroke
+        ) {
+          for (const points of getAnnulusHalves(
+            globalCenter,
+            radius,
+            centerlineRadius - halfStroke,
+          )) {
+            ctx.db.pcb_smtpad.insert({
+              type: "pcb_smtpad",
+              shape: "polygon",
+              pcb_component_id: componentId,
+              pcb_port_id: pcbPortId,
+              pcb_smtpad_id: getNextPcbSmtPadId(ctx),
+              layer,
+              port_hints: [pad.number.toString()],
+              points,
+            })
+            primitivesProcessed++
+          }
+          continue
+        }
 
         const smtpad: PcbSmtPadCircle = {
           type: "pcb_smtpad",
@@ -417,58 +449,27 @@ export function createSmdPad({
       }
     }
 
-    // A KiCad custom pad's copper is the union of its anchor shape (the
-    // rect/circle at the pad's at + size) and its primitive graphics. The
-    // converter emits the primitives but used to drop the anchor, which loses
-    // real copper when the anchor reaches past the primitives -- e.g. the
-    // SOT-89 collector-tab neck that extends toward the leads.
-    //
-    // Only emit the anchor when it actually adds copper: skip KiCad's near-zero
-    // placeholder anchors (size ~0.001), and skip anchors that sit within the
-    // primitives' footprint (those would just be an overlapping duplicate pad).
-    const anchorShape = pad.options?.anchor ?? "rect"
     const anchorCcwRotation = normalizeRotationDegrees(pad.at?.angle)
-    const anchorIsPlaceholder = size.x < 0.01 || size.y < 0.01
-
-    let anchorExtendsBeyondPrimitives = true
-    if (primitivesProcessed > 0 && primMinX !== Number.POSITIVE_INFINITY) {
-      const halfX = size.x / 2
-      const halfY = size.y / 2
-      let anchorMinX = Number.POSITIVE_INFINITY
-      let anchorMinY = Number.POSITIVE_INFINITY
-      let anchorMaxX = Number.NEGATIVE_INFINITY
-      let anchorMaxY = Number.NEGATIVE_INFINITY
-      const anchorCorners: Array<[number, number]> = [
-        [-halfX, -halfY],
-        [halfX, -halfY],
-        [halfX, halfY],
-        [-halfX, halfY],
-      ]
-      for (const [dx, dy] of anchorCorners) {
-        const rotated = rotatePoint({
-          point: { x: dx, y: dy },
-          ccwRotationDegrees: customPrimitiveKicadRotationDegrees,
-        })
-        const corner = applyToPoint(ctx.k2cMatPcb!, {
-          x: padKicadPos.x + rotated.x,
-          y: padKicadPos.y + rotated.y,
-        })
-        if (corner.x < anchorMinX) anchorMinX = corner.x
-        if (corner.x > anchorMaxX) anchorMaxX = corner.x
-        if (corner.y < anchorMinY) anchorMinY = corner.y
-        if (corner.y > anchorMaxY) anchorMaxY = corner.y
-      }
-      const tolerance = 0.01
-      anchorExtendsBeyondPrimitives =
-        anchorMinX < primMinX - tolerance ||
-        anchorMaxX > primMaxX + tolerance ||
-        anchorMinY < primMinY - tolerance ||
-        anchorMaxY > primMaxY + tolerance
-    }
-
     let anchorEmitted = 0
-
-    if (!anchorIsPlaceholder && anchorExtendsBeyondPrimitives) {
+    if (capsule) {
+      ctx.db.pcb_smtpad.insert({
+        type: "pcb_smtpad",
+        pcb_component_id: componentId,
+        pcb_port_id: pcbPortId,
+        pcb_smtpad_id: getNextPcbSmtPadId(ctx),
+        layer,
+        port_hints: [pad.number.toString()],
+        x: pos.x,
+        y: pos.y,
+        ...getPadShape({
+          shape: "pill",
+          width: capsule.x,
+          height: capsule.y,
+          ccwRotationDegrees: anchorCcwRotation,
+        }),
+      })
+      anchorEmitted = 1
+    } else if (!anchorCovered) {
       if (anchorShape === "circle") {
         ctx.db.pcb_smtpad.insert({
           type: "pcb_smtpad",
@@ -625,8 +626,6 @@ export function createPlatedHole(params: {
   padShape: string
   layers: LayerRef[]
   pcbPortId?: string
-  padKicadPos: Point
-  customPrimitiveKicadRotationDegrees: number
 }) {
   const {
     ctx,
@@ -638,8 +637,6 @@ export function createPlatedHole(params: {
     padShape,
     layers,
     pcbPortId,
-    padKicadPos,
-    customPrimitiveKicadRotationDegrees,
   } = params
 
   if (padShape === "custom") {
@@ -651,8 +648,6 @@ export function createPlatedHole(params: {
       size,
       layers,
       pcbPortId,
-      padKicadPosition: padKicadPos,
-      primitiveKicadRotationDegrees: customPrimitiveKicadRotationDegrees,
     })
 
     if (ctx.stats) ctx.stats.pads = (ctx.stats.pads || 0) + 1

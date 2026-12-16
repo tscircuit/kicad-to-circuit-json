@@ -1,5 +1,14 @@
-import type { Footprint } from "kicadts"
+import type { Footprint, KicadPcb } from "kicadts"
 import type { NinePointAnchor } from "circuit-json"
+
+export function resolveBoardText(text: string, board?: KicadPcb): string {
+  const block = board?.titleBlock
+  if (!block) return text
+  return text.replace(
+    /\$\{(TITLE|REVISION)\}/g,
+    (token, name) => (name === "TITLE" ? block.title : block.rev) ?? token,
+  )
+}
 
 /**
  * Gets a text value from a footprint by type (e.g., "reference", "value")

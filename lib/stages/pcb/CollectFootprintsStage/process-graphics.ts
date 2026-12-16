@@ -1,4 +1,4 @@
-import type { PcbRenderLayer, PcbSmtPadPolygon } from "circuit-json"
+import type { LayerRef, PcbRenderLayer, PcbSmtPadPolygon } from "circuit-json"
 import {
   type Footprint,
   type FpArc,
@@ -220,7 +220,12 @@ export function createFootprintLine(params: {
   if (!ctx.k2cMatPcb) return
 
   const renderLayer = mapKicadLayerToPcbRenderLayer(line.layer)
-  if (!isPcbAnnotationRenderLayer(renderLayer)) return
+  const [copperLayer] = getLayerRefsFromLayers(line.layer, ctx.kicadPcb)
+  if (
+    !renderLayer ||
+    (!copperLayer && !isPcbAnnotationRenderLayer(renderLayer))
+  )
+    return
 
   const start = line.start || { x: 0, y: 0 }
   const end = line.end || { x: 0, y: 0 }
@@ -250,7 +255,16 @@ export function createFootprintLine(params: {
   const endPos = applyToPoint(ctx.k2cMatPcb, endKicadPos)
 
   const layer = mapTextLayer(line.layer)
-  const strokeWidth = getGraphicStrokeWidth(line)
+  const strokeWidth = getGraphicStrokeWidth(line, copperLayer ? 0 : undefined)
+  if (copperLayer) {
+    if (strokeWidth <= 0) return
+    const angle = Math.atan2(endPos.y - startPos.y, endPos.x - startPos.x)
+    insertCopperPolygon(ctx, componentId, copperLayer, [
+      ...semicircle(startPos, strokeWidth / 2, angle + Math.PI / 2),
+      ...semicircle(endPos, strokeWidth / 2, angle - Math.PI / 2),
+    ])
+    return
+  }
 
   insertFootprintRoute({
     ctx,
@@ -389,7 +403,12 @@ export function createFootprintCircle(params: {
   if (!ctx.k2cMatPcb) return
 
   const renderLayer = mapKicadLayerToPcbRenderLayer(circle.layer)
-  if (!isPcbAnnotationRenderLayer(renderLayer)) return
+  const [copperLayer] = getLayerRefsFromLayers(circle.layer, ctx.kicadPcb)
+  if (
+    !renderLayer ||
+    (!copperLayer && !isPcbAnnotationRenderLayer(renderLayer))
+  )
+    return
 
   const center = circle.center || { x: 0, y: 0 }
   const end = circle.end || { x: 0, y: 0 }
@@ -413,7 +432,28 @@ export function createFootprintCircle(params: {
   const centerPos = applyToPoint(ctx.k2cMatPcb, centerKicadPos)
 
   const layer = mapTextLayer(circle.layer)
-  const strokeWidth = getGraphicStrokeWidth(circle)
+  const strokeWidth = getGraphicStrokeWidth(circle, copperLayer ? 0 : undefined)
+  if (copperLayer) {
+    if (!circle.fill && strokeWidth <= 0) return
+    const outer = radius + strokeWidth / 2
+    const inner = radius - strokeWidth / 2
+    if (outer <= 0) return
+    if (circle.fill || inner <= 0) {
+      insertCopperPolygon(ctx, componentId, copperLayer, [
+        ...semicircle(centerPos, outer, 0).slice(1),
+        ...semicircle(centerPos, outer, Math.PI).slice(1),
+      ])
+    } else {
+      // Polygon pads have no holes. Two half-rings keep the center clear.
+      for (const angle of [0, Math.PI]) {
+        insertCopperPolygon(ctx, componentId, copperLayer, [
+          ...semicircle(centerPos, outer, angle),
+          ...semicircle(centerPos, inner, angle).reverse(),
+        ])
+      }
+    }
+    return
+  }
 
   if (renderLayer.endsWith("_courtyard")) {
     ctx.db.pcb_courtyard_circle.insert({
@@ -702,23 +742,7 @@ export function createFootprintPoly(params: {
   })
 
   if (copperLayer) {
-    const copperPolygon: Omit<PcbSmtPadPolygon, "type" | "pcb_smtpad_id"> = {
-      pcb_component_id: componentId,
-      shape: "polygon",
-      points: transformedPts,
-      layer: copperLayer,
-      port_hints: [],
-    }
-    ctx.db.pcb_smtpad.insert(copperPolygon)
-    const maskWarning =
-      "Copper footprint polygon solder-mask coverage is not imported."
-    ctx.warnings ??= []
-    if (!ctx.warnings.includes(maskWarning)) {
-      ctx.warnings.push(maskWarning)
-    }
-    if (ctx.stats) {
-      ctx.stats.pads = (ctx.stats.pads ?? 0) + 1
-    }
+    insertCopperPolygon(ctx, componentId, copperLayer, transformedPts)
     return
   }
 
@@ -740,5 +764,46 @@ export function createFootprintPoly(params: {
     route: transformedPts,
     strokeWidth,
     courtyardRoutes,
+  })
+}
+
+function insertCopperPolygon(
+  ctx: ConverterContext,
+  componentId: string,
+  layer: LayerRef,
+  points: Point[],
+) {
+  const copperPolygon: Omit<PcbSmtPadPolygon, "type" | "pcb_smtpad_id"> = {
+    pcb_component_id: componentId,
+    shape: "polygon",
+    points,
+    layer,
+    port_hints: [],
+  }
+  ctx.db.pcb_smtpad.insert(copperPolygon)
+  const maskWarning =
+    "Copper footprint polygon solder-mask coverage is not imported."
+  ctx.warnings ??= []
+  if (!ctx.warnings.includes(maskWarning)) {
+    ctx.warnings.push(maskWarning)
+  }
+  if (ctx.stats) {
+    ctx.stats.pads = (ctx.stats.pads ?? 0) + 1
+  }
+}
+
+function semicircle(center: Point, radius: number, start: number): Point[] {
+  // Bound the chord error to 0.005 mm (r * (1 - cos(step / 2))).
+  const maxError = 0.005
+  const steps = Math.max(
+    8,
+    Math.ceil(Math.PI * Math.sqrt(radius / (8 * maxError))),
+  )
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const angle = start + Math.PI * (i / steps)
+    return {
+      x: center.x + radius * Math.cos(angle),
+      y: center.y + radius * Math.sin(angle),
+    }
   })
 }

@@ -25,7 +25,7 @@ function convert(block: string) {
   return converter.getOutput()
 }
 
-test.failing("board variables use only available title block fields", () => {
+test("board variables use only available title block fields", () => {
   const label = (block: string) =>
     convert(block)
       .filter((e) => e.type === "pcb_copper_text")
@@ -41,7 +41,7 @@ test.failing("board variables use only available title block fields", () => {
   expect(label("")).toBe("${TITLE} / ${REVISION} / ${OTHER}")
 })
 
-test.failing("rotated copper stroke, hollow ring and solid disk exclude mask graphics", () => {
+test("rotated copper stroke, hollow ring and solid disk exclude mask graphics", () => {
   const pads = convert("").filter((e) => e.type === "pcb_smtpad")
   expect(pads).toHaveLength(4)
   const [line, ...rings] = pads.filter((p) => p.layer === "top")

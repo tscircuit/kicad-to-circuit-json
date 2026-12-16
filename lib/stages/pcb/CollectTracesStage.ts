@@ -134,9 +134,6 @@ export class CollectTracesStage extends ConverterStage {
 
     const startPoint = { x: start.x, y: start.y }
     const endPoint = { x: end.x, y: end.y }
-    if (this.pointsMatch(startPoint, endPoint)) {
-      return undefined
-    }
 
     return {
       primitiveType: "wire",
@@ -427,8 +424,11 @@ export class CollectTracesStage extends ConverterStage {
       const layer = edge.layer!
       const width = edge.width!
 
-      for (const point of edgePoints) {
+      // Only merge the joint between edges. A zero-length KiCad segment
+      // still needs both endpoints to represent its round copper dot.
+      for (const [index, point] of edgePoints.entries()) {
         if (
+          index === 0 &&
           lastRawPoint &&
           lastWireLayer === layer &&
           this.pointsMatch(lastRawPoint, point)

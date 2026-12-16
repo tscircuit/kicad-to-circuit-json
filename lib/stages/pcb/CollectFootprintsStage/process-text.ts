@@ -13,6 +13,7 @@ import {
 } from "../layer-mapping"
 import { mapTextLayer } from "./layer-utils"
 import {
+  resolveBoardText,
   substituteKicadVariables,
   mapKicadJustifyToAnchorAlignment,
 } from "./text-utils"
@@ -256,9 +257,9 @@ export function createGraphicText(params: {
   const layer = mapTextLayer(textElement.layer)
 
   // Substitute KiCad variables in text
-  const processedText = substituteKicadVariables(
-    textElement.text || "",
-    footprint,
+  const processedText = resolveBoardText(
+    substituteKicadVariables(textElement.text || "", footprint),
+    ctx.kicadPcb,
   )
 
   // Access font size from kicadts internal structure (_sxEffects._sxFont._sxSize._height)

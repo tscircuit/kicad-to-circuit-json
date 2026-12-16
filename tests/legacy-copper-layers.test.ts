@@ -8,7 +8,7 @@ function convert(board: string) {
   return converter.getOutput()
 }
 
-test.failing("legacy copper names resolve across footprints, pads, tracks and vias", () => {
+test("legacy copper names resolve across footprints, pads, tracks and vias", () => {
   const db = convert(`(kicad_pcb (version 20171130) (generator "pcbnew")
     (layers (0 "Outer A" power) (1 GND power) (2 Link signal)
       (3 Plane mixed) (4 In4.Cu signal) (5 Spare jumper) (6 Bus signal)
@@ -52,7 +52,7 @@ test.failing("legacy copper names resolve across footprints, pads, tracks and vi
   ])
 })
 
-test.failing("a circular anchor can cross a diagonal inside the polygon bounds", () => {
+test("a circular anchor can cross a diagonal inside the polygon bounds", () => {
   const db = convert(`(kicad_pcb (version 20171130) (generator "pcbnew")
     (layers (0 F.Cu signal) (31 B.Cu signal))
     (footprint "Demo" (layer F.Cu) (at 0 0)
