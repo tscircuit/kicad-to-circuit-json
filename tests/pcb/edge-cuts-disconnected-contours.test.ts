@@ -75,6 +75,9 @@ test("keeps near-touching Edge.Cuts segments in one board outline", () => {
   expect(board).toBeDefined()
   expect(board.width).toBeCloseTo(21.88623)
   expect(board.height).toBeCloseTo(52.480641)
-  expect(board.outline).toHaveLength(11)
+  expect(board.outline).toHaveLength(12)
+  // Both source vertices survive the 0.003836 mm gap.
+  expect(board.outline[3].x - board.outline[4].x).toBeCloseTo(0.003836, 8)
+  expect(board.outline[3].y).toBe(board.outline[4].y)
   expect(cutouts).toHaveLength(0)
 })
