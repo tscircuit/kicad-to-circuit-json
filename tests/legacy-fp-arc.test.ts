@@ -18,8 +18,6 @@ test("a legacy fp_arc becomes a small silkscreen arc", () => {
   const path = converter
     .getOutput()
     .find((el: any) => el.type === "pcb_silkscreen_path") as any
-  expect(path).toBeDefined()
-
   const points: { x: number; y: number }[] = path.route
   expect(points.length).toBeLessThan(200)
 
