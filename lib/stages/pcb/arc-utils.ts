@@ -3,9 +3,11 @@ import type {
   GrCircle,
   GrCurve,
   GrLine,
+  GrPoly,
   KicadPcb,
   Layer,
   PcbArc,
+  PtsArc,
   Xy,
 } from "kicadts"
 
@@ -54,7 +56,7 @@ export function getLineStartEnd(line: GrLine): {
   }
 }
 
-export function getArcStartMidEnd(arc: GrArc | PcbArc): {
+export function getArcStartMidEnd(arc: GrArc | PcbArc | PtsArc): {
   start: PcbPoint
   mid: PcbPoint
   end: PcbPoint
@@ -125,6 +127,22 @@ export function approximateArcPoints(params: {
   }
 
   return points
+}
+
+export function getPolygonPoints(poly: GrPoly): PcbPoint[] {
+  const points: PcbPoint[] = []
+  for (const pt of poly.points?.points ?? []) {
+    if ("x" in pt) points.push(getPcbPoint(pt))
+    else points.push(...approximateArcPoints(getArcStartMidEnd(pt)))
+  }
+  return points
+}
+
+export function getEdgeCutPolygons(pcb: KicadPcb) {
+  return pcb.graphicPolys
+    .filter((poly) => getGraphicLayerNames(poly).includes("Edge.Cuts"))
+    .map(getPolygonPoints)
+    .filter((points) => points.length >= 3)
 }
 
 export function getCurvePoints(curve: GrCurve): {
