@@ -27,22 +27,39 @@ test("footprints without IDs retain their copper and named connections", async (
   converter.addFile("contacts.kicad_pcb", board)
   converter.runUntilFinished()
   const circuitJson = converter.getOutput()
-  const source = await takeKicadSnapshot({
-    kicadFileContent: board,
-    kicadFileType: "pcb",
-    generatePng: false,
-  })
+  // Keep the native panel stable across KiCad patch versions. Use BUN_UPDATE_SNAPSHOTS=1 to
+  // regenerate the pair. Always redraw the importer output under test.
+  const hash = Bun.SHA256.hash(board, "hex")
+  const snapshot = Bun.file(
+    import.meta.dir + "/__snapshots__/missing-footprint-ids.snap.svg",
+  )
+  let reference: string
+  if (process.env.BUN_UPDATE_SNAPSHOTS || !(await snapshot.exists())) {
+    const source = await takeKicadSnapshot({
+      kicadFileContent: board,
+      kicadFileType: "pcb",
+      generatePng: false,
+    })
+    const native = source.generatedFileContent["temp_file.svg"]!.toString()
+    const viewBox = native.match(/viewBox="([^"]+)"/)?.[1]
+    if (!viewBox) throw Error("Missing KiCad viewBox")
+    reference = `<svg data-board="${hash}" y="48" width="560" height="350" viewBox="${viewBox}">${native.slice(native.indexOf("<g "))}`
+  } else {
+    const panel = (await snapshot.text()).match(
+      /<svg data-board="[^"]+"[\s\S]*?<\/svg>\n/,
+    )?.[0]
+    if (!panel?.includes(hash))
+      throw Error("Refresh the KiCad reference with BUN_UPDATE_SNAPSHOTS=1")
+    reference = panel
+  }
   const rendered = renderCircuitJsonPcbToSvg({ circuitJson, width: 560 })
-  const native = source.generatedFileContent["temp_file.svg"]!.toString()
-  const viewBox = native.match(/viewBox="([^"]+)"/)?.[1]
-  if (!viewBox) throw Error("Missing KiCad viewBox")
   await expect(`<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="398">
     <rect width="100%" height="100%" fill="#101820"/>
     <g fill="white" font-family="sans-serif" font-size="22" text-anchor="middle">
       <text x="280" y="32">KiCad</text><text x="840" y="32">tscircuit</text>
     </g>
     <rect y="48" width="1120" height="350" fill="black"/>
-    <svg y="48" width="560" height="350" viewBox="${viewBox}">${native.slice(native.indexOf("<g "))}
+    ${reference}
     <g transform="translate(560 48)">${rendered.slice(rendered.indexOf("<svg"))}</g>
   </svg>`).toMatchSvgSnapshot(import.meta.path)
   expect(circuitJson.filter((e) => e.type === "pcb_component")).toHaveLength(2)
