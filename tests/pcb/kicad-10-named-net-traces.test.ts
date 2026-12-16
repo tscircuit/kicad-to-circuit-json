@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { getFullConnectivityMapFromCircuitJson } from "circuit-json-to-connectivity-map"
-import { KicadToCircuitJsonConverter } from "../../lib"
+import { CollectTracesStage, KicadToCircuitJsonConverter } from "../../lib"
 
 const board = `(kicad_pcb (version 20260206) (generator pcbnew)
   (generator_version "10.0")
@@ -112,4 +112,41 @@ test("KiCad 10 named nets preserve source connectivity for branched traces", () 
     ),
   ).toBe(true)
   expect(converter.getWarnings()).toEqual([])
+})
+
+test("trace endpoints reuse port and pad lookups across nets", () => {
+  const converter = new KicadToCircuitJsonConverter()
+  // Force pad containment checks alongside exact center hits and a junction.
+  converter.addFile(
+    "offset.kicad_pcb",
+    board.replace("(start 10 20)", "(start 10.2 20)"),
+  )
+  while (!(converter.currentStage instanceof CollectTracesStage)) {
+    if (!converter.step()) throw Error("Expected trace collection")
+  }
+
+  // Count table accesses instead of relying on wall-clock timings in CI.
+  const ctx = converter.ctx!
+  let reads = 0
+  ctx.db = new Proxy(ctx.db, {
+    get(target, key) {
+      if (
+        key === "pcb_port" ||
+        key === "pcb_smtpad" ||
+        key === "pcb_plated_hole"
+      )
+        reads++
+      return Reflect.get(target, key)
+    },
+  })
+  converter.step()
+  expect(reads).toBeLessThanOrEqual(3)
+  const traces = ctx.db.pcb_trace.list()
+  expect(traces).toHaveLength(4)
+  const endpoints = traces.flatMap((t) =>
+    t.route.flatMap((p) =>
+      p.route_type === "wire" ? [p.start_pcb_port_id, p.end_pcb_port_id] : [],
+    ),
+  )
+  expect(new Set(endpoints.filter(Boolean)).size).toBe(5)
 })
