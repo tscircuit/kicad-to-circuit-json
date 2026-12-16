@@ -17,7 +17,11 @@ export class CollectFootprintsStage extends ConverterStage {
     const footprints = this.ctx.kicadPcb.footprints || []
     const footprintArray = Array.isArray(footprints) ? footprints : [footprints]
 
-    for (const footprint of footprintArray) {
+    for (const [index, footprint] of footprintArray.entries()) {
+      // Source trace collection uses this same key to reconnect pads to ports.
+      if (!footprint.uuid?.value && !footprint.tstamp?.value) {
+        footprint.tstamp = `unidentified-footprint-${index}`
+      }
       const uuid = footprint.uuid?.value || footprint.tstamp?.value
       if (!uuid) continue
       if (this.processedFootprints.has(uuid)) continue
