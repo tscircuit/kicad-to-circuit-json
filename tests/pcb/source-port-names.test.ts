@@ -148,3 +148,35 @@ test("duplicate pad labels on different nets use distinct source ports", () => {
     expect(connectedSourceTraceIds.size).toBe(2)
   }
 })
+
+test("unassigned copper pads retain their source ports without creating nets", () => {
+  const converter = new KicadToCircuitJsonConverter()
+  converter.addFile(
+    "pads.kicad_pcb",
+    `(kicad_pcb (version 20240108) (generator pcbnew)
+    (layers (0 "F.Cu" signal) (31 "B.Cu" signal) (44 "Edge.Cuts" user))
+    (net 0 "")
+    (footprint "Example:Jack" (layer "F.Cu")
+      (uuid "11111111-1111-4111-8111-111111111111")
+      (at 12 12)
+      (property "Reference" "J1" (at 0 0) (layer "F.SilkS"))
+      (pad "MP" smd rect (at 0 0) (size 1 1) (layers "F.Cu"))
+      (pad "MP" smd rect (at 2 0) (size 1 1) (layers "F.Cu"))
+      (pad "A8" smd rect (at 4 0) (size 1 1) (layers "F.Cu") (net 0 ""))
+      (pad "P" smd rect (at 6 0) (size 1 1) (layers "F.Paste"))))`,
+  )
+  converter.runUntilFinished()
+  const db = converter.getOutput()
+  const pcbPorts = db.filter((e) => e.type === "pcb_port")
+  const sourcePorts = db.filter((e) => e.type === "source_port")
+  expect(pcbPorts).toHaveLength(3)
+  expect(sourcePorts.map((p) => p.name).sort()).toEqual(["A8", "MP"])
+  for (const port of pcbPorts) {
+    expect(
+      sourcePorts.some((p) => p.source_port_id === port.source_port_id),
+    ).toBe(true)
+  }
+  expect(
+    db.filter((e) => e.type === "source_trace" || e.type === "source_net"),
+  ).toHaveLength(0)
+})
