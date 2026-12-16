@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { KicadToCircuitJsonConverter } from "../lib"
 
-test.failing("preserves short reversed edges, arc endpoints and nearby cutouts", () => {
+test("preserves short reversed edges, arc endpoints and nearby cutouts", () => {
   const importer = new KicadToCircuitJsonConverter()
   importer.addFile(
     "board.kicad_pcb",

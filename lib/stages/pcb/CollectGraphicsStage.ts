@@ -62,7 +62,9 @@ interface BoardContour {
   area: number
 }
 
-const EDGE_CUT_POINT_EPSILON = 0.01
+// Nearby endpoints can belong to one contour without being the same vertex.
+const EDGE_CUT_JOIN_DISTANCE = 0.01
+const POINT_ROUNDOFF = 1e-9
 
 function convertKiCadAngleToCircuitJsonCcwRotation(
   rotationDegrees: number | undefined,
@@ -477,24 +479,29 @@ export class CollectGraphicsStage extends ConverterStage {
         const lastSegment = orderedSegments[orderedSegments.length - 1]!
         const lastEnd = lastSegment.end
 
-        let foundIndex = remainingSegments.findIndex((seg) =>
-          this.pointsEqualKicad(seg.start, lastEnd),
-        )
-        if (foundIndex !== -1) {
-          orderedSegments.push(remainingSegments.splice(foundIndex, 1)[0]!)
-          continue
+        // A short edge can have both ends within the join distance.
+        // Prefer exact connections in either direction, even at closure.
+        if (this.pointsEqual(lastEnd, orderedSegments[0]!.start)) break
+        let nearest = EDGE_CUT_JOIN_DISTANCE
+        let foundIndex = -1
+        let reverse = false
+        for (const [i, seg] of remainingSegments.entries()) {
+          for (const point of [seg.start, seg.end]) {
+            const distance = Math.hypot(
+              point.x - lastEnd.x,
+              point.y - lastEnd.y,
+            )
+            if (distance < nearest) {
+              nearest = distance
+              foundIndex = i
+              reverse = point === seg.end
+            }
+          }
+          if (nearest < POINT_ROUNDOFF) break
         }
-
-        foundIndex = remainingSegments.findIndex((seg) =>
-          this.pointsEqualKicad(seg.end, lastEnd),
-        )
-        if (foundIndex !== -1) {
-          const segment = remainingSegments.splice(foundIndex, 1)[0]!
-          orderedSegments.push(this.reverseBoardPrimitive(segment))
-          continue
-        }
-
-        break
+        if (foundIndex === -1) break
+        const next = remainingSegments.splice(foundIndex, 1)[0]!
+        orderedSegments.push(reverse ? this.reverseBoardPrimitive(next) : next)
       }
 
       contours.push(orderedSegments)
@@ -588,13 +595,17 @@ export class CollectGraphicsStage extends ConverterStage {
 
   private getPrimitivePoints(segment: BoardPrimitive) {
     if (segment.type === "arc") {
-      return approximateArcPoints({
+      const points = approximateArcPoints({
         start: segment.start,
         mid: segment.mid,
         end: segment.end,
         segmentLength: 0.25,
         minSegments: 16,
       })
+      // Keep source endpoints independent of circle reconstruction error.
+      points[0] = segment.start
+      points[points.length - 1] = segment.end
+      return points
     }
 
     if (segment.type === "circle") {
@@ -927,18 +938,8 @@ export class CollectGraphicsStage extends ConverterStage {
     p2: { x: number; y: number },
   ): boolean {
     return (
-      Math.abs(p1.x - p2.x) < EDGE_CUT_POINT_EPSILON &&
-      Math.abs(p1.y - p2.y) < EDGE_CUT_POINT_EPSILON
-    )
-  }
-
-  private pointsEqualKicad(
-    p1: { x: number; y: number },
-    p2: { x: number; y: number },
-  ): boolean {
-    return (
-      Math.abs(p1.x - p2.x) < EDGE_CUT_POINT_EPSILON &&
-      Math.abs(p1.y - p2.y) < EDGE_CUT_POINT_EPSILON
+      Math.abs(p1.x - p2.x) < POINT_ROUNDOFF &&
+      Math.abs(p1.y - p2.y) < POINT_ROUNDOFF
     )
   }
 
