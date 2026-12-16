@@ -1,4 +1,4 @@
-import type { LayerRef } from "circuit-json"
+import type { LayerRef, PcbPort, PcbSmtPad, PcbPlatedHole } from "circuit-json"
 import type { PcbArc, Segment, Via } from "kicadts"
 import { applyToPoint } from "transformation-matrix"
 import { ConverterStage, type KicadNetKey } from "../../types"
@@ -82,6 +82,9 @@ export class CollectTracesStage extends ConverterStage {
   private readonly PORT_MATCH_TOLERANCE = 1e-3
   private readonly POINT_KEY_PRECISION = 1e6
 
+  private ports = new Map<string, PcbPort>()
+  private pads: (PcbSmtPad | PcbPlatedHole)[] = []
+
   step(): boolean {
     if (
       !this.ctx.kicadPcb ||
@@ -111,6 +114,11 @@ export class CollectTracesStage extends ConverterStage {
       if (primitive) primitives.push(primitive)
     }
 
+    // Footprints are complete before trace collection. Reading the entire
+    // Circuit JSON for every pad at every endpoint is prohibitively expensive.
+    const { db } = this.ctx
+    this.ports = new Map(db.pcb_port.list().map((p) => [p.pcb_port_id, p]))
+    this.pads = [...db.pcb_smtpad.list(), ...db.pcb_plated_hole.list()]
     this.createTracesFromPrimitives(primitives)
 
     this.finished = true
@@ -542,19 +550,12 @@ export class CollectTracesStage extends ConverterStage {
     layer: LayerRef,
     netKey: KicadNetKey | null,
   ): string | undefined {
-    const ports = this.ctx.db.pcb_port.list() as any[]
-
-    for (const port of ports) {
-      if (!this.isPcbPortOnNet(port, netKey)) continue
-
-      const layers = port.layers as string[] | undefined
-      if (layers?.length && !layers.includes(layer)) {
-        continue
-      }
-
+    for (const port of this.ports.values()) {
       if (
         Math.abs((port.x ?? 0) - point.x) <= this.PORT_MATCH_TOLERANCE &&
-        Math.abs((port.y ?? 0) - point.y) <= this.PORT_MATCH_TOLERANCE
+        Math.abs((port.y ?? 0) - point.y) <= this.PORT_MATCH_TOLERANCE &&
+        (!port.layers?.length || port.layers.includes(layer)) &&
+        this.isPcbPortOnNet(port, netKey)
       ) {
         return port.pcb_port_id
       }
@@ -568,32 +569,29 @@ export class CollectTracesStage extends ConverterStage {
     layer: LayerRef,
     netKey: KicadNetKey | null,
   ): string | undefined {
-    const candidates: Array<{ pcbPortId: string; distanceSq: number }> = []
-    const collectCandidate = (pad: any) => {
-      const pcbPortId = pad.pcb_port_id
-      if (!pcbPortId || !this.isPadOnLayer(pad, layer)) return
-      const pcbPort = this.ctx.db.pcb_port.get(pcbPortId)
-      if (!this.isPcbPortOnNet(pcbPort, netKey)) return
-      if (!this.isPointInsidePadCopper(point, pad)) return
+    let nearestPort: string | undefined
+    let nearestDistanceSq = Infinity
+    for (const pad of this.pads) {
+      const id = pad.pcb_port_id
+      if (!id || !this.isPadOnLayer(pad, layer)) continue
+      if (!this.isPointInsidePadCopper(point, pad)) continue
+      if (!this.isPcbPortOnNet(this.ports.get(id), netKey)) continue
 
-      const dx = (pad.x ?? 0) - point.x
-      const dy = (pad.y ?? 0) - point.y
-      candidates.push({ pcbPortId, distanceSq: dx * dx + dy * dy })
+      const dx = ("x" in pad ? pad.x : 0) - point.x
+      const dy = ("y" in pad ? pad.y : 0) - point.y
+      const distanceSq = dx * dx + dy * dy
+      if (distanceSq < nearestDistanceSq) {
+        nearestPort = id
+        nearestDistanceSq = distanceSq
+      }
     }
-
-    for (const pad of this.ctx.db.pcb_smtpad.list() as any[]) {
-      collectCandidate(pad)
-    }
-
-    for (const pad of this.ctx.db.pcb_plated_hole.list() as any[]) {
-      collectCandidate(pad)
-    }
-
-    candidates.sort((a, b) => a.distanceSq - b.distanceSq)
-    return candidates[0]?.pcbPortId
+    return nearestPort
   }
 
-  private isPcbPortOnNet(port: any, netKey: KicadNetKey | null) {
+  private isPcbPortOnNet(
+    port: PcbPort | undefined,
+    netKey: KicadNetKey | null,
+  ) {
     if (netKey === null) return true
 
     const sourcePortId = port?.source_port_id
