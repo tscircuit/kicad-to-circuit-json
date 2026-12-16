@@ -4,7 +4,7 @@
       <text x="280" y="32">KiCad</text><text x="840" y="32">tscircuit</text>
     </g>
     <rect y="48" width="1120" height="350" fill="black"/>
-    <svg y="48" width="560" height="350" viewBox="0.0000 0.0000 15.9766 9.9822"><g style="fill:#000000; fill-opacity:1.0000;stroke:#000000; stroke-opacity:1.0000;
+    <svg data-board="bd061f8626a176eb9878b2ce197efca9795eabca5edeaa67f4672da100942474" y="48" width="560" height="350" viewBox="0.0000 0.0000 15.9766 9.9822"><g style="fill:#000000; fill-opacity:1.0000;stroke:#000000; stroke-opacity:1.0000;
 stroke-linecap:round; stroke-linejoin:round;"
  transform="translate(0 0) scale(1 1)">
 </g>
