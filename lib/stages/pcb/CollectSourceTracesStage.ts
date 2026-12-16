@@ -33,10 +33,11 @@ export class CollectSourceTracesStage extends ConverterStage {
     // Build a map of net -> list of (component_id, pad_number, source_port_id)
     const netToPads = new Map<KicadNetKey, NetPadConnection[]>()
 
-    // Extract all footprints from KiCad PCB
-    // Process each footprint and its pads
+    const pcbSourcePortIds = new Set(
+      this.ctx.db.pcb_port.list().map((port) => port.source_port_id),
+    )
     for (const footprint of this.ctx.kicadPcb.footprints) {
-      this.processFootprintPads(footprint, netToPads)
+      this.processFootprintPads(footprint, netToPads, pcbSourcePortIds)
     }
 
     // Include nets that have copper traces even if there are fewer than 2 pads.
@@ -96,6 +97,7 @@ export class CollectSourceTracesStage extends ConverterStage {
   private processFootprintPads(
     footprint: Footprint,
     netToPads: Map<KicadNetKey, NetPadConnection[]>,
+    pcbSourcePortIds: ReadonlySet<string | undefined>,
   ) {
     // Anonymous footprints are board-only copper/mechanical features, not
     // addressable source components. Keep their PCB geometry but do not invent
@@ -115,20 +117,25 @@ export class CollectSourceTracesStage extends ConverterStage {
       const padNumber = pad.number?.toString()
       if (!padNumber) continue
 
-      // Get the net assignment for this pad
+      const sourcePortId = getSourcePortIdForPad({
+        componentId,
+        footprint,
+        pad,
+      })
+      if (!sourcePortId) continue
       const netKey = getKicadNetKey(pad)
-      if (netKey === null || netKey === 0) {
-        // Net 0 or undefined typically means no connection
-        continue
-      }
-
-      // Create a source_port for this pad if it doesn't exist
-      const sourcePortId = this.getOrCreateSourcePort({
+      const unassigned = netKey === null || netKey === 0
+      // Even an unassigned pad needs a logical port if its PCB port references
+      // one. Keep paste-only and mechanical features out of connectivity.
+      if (unassigned && !pcbSourcePortIds.has(sourcePortId)) continue
+      this.ensureSourcePort({
         componentId,
         padNumber,
         footprint,
         pad,
+        sourcePortId,
       })
+      if (unassigned) continue
 
       // Add to the net mapping
       if (!netToPads.has(netKey)) {
@@ -143,19 +150,14 @@ export class CollectSourceTracesStage extends ConverterStage {
     }
   }
 
-  private getOrCreateSourcePort(params: {
+  private ensureSourcePort(params: {
+    sourcePortId: string
     componentId: string
     padNumber: string
     footprint: Footprint
     pad: FootprintPad
-  }): string {
-    const { componentId, padNumber, footprint, pad } = params
-    const sourcePortId = getSourcePortIdForPad({
-      componentId,
-      footprint,
-      pad,
-    })
-    if (!sourcePortId) return `${componentId}_port_${padNumber}`
+  }) {
+    const { componentId, padNumber, footprint, pad, sourcePortId } = params
 
     // Check if source_port already exists
     const existingPort = this.ctx.db.source_port
@@ -182,8 +184,6 @@ export class CollectSourceTracesStage extends ConverterStage {
     if (pad.pintype?.split("+").includes("no_connect")) {
       this.ctx.db.source_port.update(sourcePortId, { do_not_connect: true })
     }
-
-    return sourcePortId
   }
 
   private getSourcePortName(padNumber: string): string {
