@@ -99,10 +99,7 @@ export class CollectSourceTracesStage extends ConverterStage {
     netToPads: Map<KicadNetKey, NetPadConnection[]>,
     pcbSourcePortIds: ReadonlySet<string | undefined>,
   ) {
-    // Anonymous footprints are board-only copper/mechanical features, not
-    // addressable source components. Keep their PCB geometry but do not invent
-    // a reference such as U.1 in logical connectivity.
-    if (!getFootprintReference(footprint)?.trim()) return
+    const hasReference = Boolean(getFootprintReference(footprint)?.trim())
 
     // Extract UUID value (kicadts stores it in a .value property)
     const footprintUuid = footprint.uuid?.value || footprint.tstamp?.value
@@ -127,7 +124,12 @@ export class CollectSourceTracesStage extends ConverterStage {
       const unassigned = netKey === null || netKey === 0
       // Even an unassigned pad needs a logical port if its PCB port references
       // one. Keep paste-only and mechanical features out of connectivity.
-      if (unassigned && !pcbSourcePortIds.has(sourcePortId)) continue
+      if (
+        (!hasReference || unassigned) &&
+        !pcbSourcePortIds.has(sourcePortId)
+      ) {
+        continue
+      }
       this.ensureSourcePort({
         componentId,
         padNumber,

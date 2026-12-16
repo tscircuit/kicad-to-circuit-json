@@ -29,6 +29,7 @@ import {
   getLayerRefsFromLayers,
   getPcbCopperLayerRefs,
 } from "../layer-mapping"
+import { getKicadNetKey } from "../net-utils"
 import { getSourcePortIdForPad } from "../pad-source-port-id"
 import { createCustomPlatedHole } from "./create-custom-plated-hole"
 import {
@@ -151,7 +152,10 @@ export function processPad({
   const padNumber = pad.number?.toString()
   let pcbPortId: string | undefined
   let sourcePortId: string | undefined
-  if (padNumber && shouldCreatePorts) {
+  // A numbered copper pad with an explicit net is addressable even when
+  // the footprint has no reference designator.
+  const netKey = getKicadNetKey(pad)
+  if (padNumber && (shouldCreatePorts || (netKey !== null && netKey !== 0))) {
     sourcePortId = getSourcePortIdForPad({
       componentId,
       footprint,
