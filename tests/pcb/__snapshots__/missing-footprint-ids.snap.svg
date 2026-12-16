@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="398">
+    <rect width="100%" height="100%" fill="#101820"/>
+    <g fill="white" font-family="sans-serif" font-size="22" text-anchor="middle">
+      <text x="280" y="32">KiCad</text><text x="840" y="32">tscircuit</text>
+    </g>
+    <rect y="48" width="1120" height="350" fill="black"/>
+    <svg y="48" width="560" height="350" viewBox="0.0000 0.0000 15.9766 9.9822"><g style="fill:#000000; fill-opacity:1.0000;stroke:#000000; stroke-opacity:1.0000;
+stroke-linecap:round; stroke-linejoin:round;"
+ transform="translate(0 0) scale(1 1)">
+</g>
+<g style="fill:none;
+stroke:#4D7FC4; stroke-width:2.0000; stroke-opacity:1;
+stroke-linecap:round; stroke-linejoin:round;">
+<path d="M3.0000 2.5000
+L3.0000 3.5000
+" />
+</g>
+<g style="fill:none;
+stroke:#C83434; stroke-width:2.0000; stroke-opacity:1;
+stroke-linecap:round; stroke-linejoin:round;">
+<path d="M3.0000 2.5000
+L3.0000 3.5000
+" />
+<path style="fill:#C83434; fill-opacity:1.0000; stroke:none;fill-rule:evenodd;"
+d="M 2.0000,8.0000
+4.0000,8.0000
+4.0000,6.0000
+2.0000,6.0000
+Z" />
+<path style="fill:#C83434; fill-opacity:1.0000; stroke:none;fill-rule:evenodd;"
+d="M 12.0000,4.0000
+12.0000,2.0000
+14.0000,2.0000
+14.0000,4.0000
+Z" />
+<path style="fill:#C83434; fill-opacity:1.0000; stroke:none;fill-rule:evenodd;"
+d="M 14.0000,6.5000
+15.0000,7.0000
+14.0000,7.5000
+14.0000,8.0000
+12.0000,8.0000
+12.0000,6.0000
+14.0000,6.0000
+Z" />
+</g>
+<g style="fill:none;
+stroke:#C83434; stroke-width:0.4000; stroke-opacity:1;
+stroke-linecap:round; stroke-linejoin:round;">
+<path d="M3.0000 3.0000
+L13.0000 3.0000
+" />
+<path d="M3.0000 7.0000 A7.2500 7.2500 0.0 0 0 13.0000 7.0000" />
+<path style="fill:none;
+stroke:#D0D2CD; stroke-width:0.1000; stroke-opacity:1;
+stroke-linecap:round; stroke-linejoin:round;fill:none"
+d="M 0.0000,0.0000
+16.0000,0.0000
+16.0000,10.0000
+0.0000,10.0000
+Z" />
+</g>
+<g style="fill:none;
+stroke:#FFFFFF; stroke-width:0.9000; stroke-opacity:1;
+stroke-linecap:round; stroke-linejoin:round;">
+<path d="M3.0000 2.5500
+L3.0000 3.4500
+" />
+</g>
+</svg>
+
+    <g transform="translate(560 48)"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="560" height="350">
+	<rect width="560" height="350"/>
+	<path fill="none" stroke="white" stroke-width="3.5" stroke-miterlimit="10" stroke-opacity="0.49803922" d="M0 0L560 0L560 350L0 350L0 0Z"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M105 105L455 105"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M105 245L115.24185 254.23657"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M115.24185 254.23657L125.97042 262.90305"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M125.97042 262.90305L137.15399 270.97382"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M137.15399 270.97382L148.75955 278.42505"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M148.75955 278.42505L160.75279 285.23474"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M160.75279 285.23474L173.09831 291.38278"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M173.09831 291.38278L185.75961 296.85095"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M185.75961 296.85095L198.69931 301.62317"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M198.69931 301.62317L211.87918 305.6853"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M211.87918 305.6853L225.26028 309.02536"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M225.26028 309.02536L238.80309 311.63345"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M238.80309 311.63345L252.46759 313.50192"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M252.46759 313.50192L266.21344 314.62521"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M266.21344 314.62521L280 315"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M280 315L293.78656 314.62521"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M293.78656 314.62521L307.53241 313.50192"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M307.53241 313.50192L321.1969 311.63345"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M321.1969 311.63345L334.73972 309.02536"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M334.73972 309.02536L348.12082 305.6853"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M348.12082 305.6853L361.30069 301.62317"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M361.30069 301.62317L374.24039 296.85095"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M374.24039 296.85095L386.9017 291.38278"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M386.9017 291.38278L399.24719 285.23474"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M399.24719 285.23474L411.24045 278.42505"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M411.24045 278.42505L422.84601 270.97382"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M422.84601 270.97382L434.02957 262.90305"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M434.02957 262.90305L444.75815 254.23657"/>
+	<path fill="none" stroke="#C83434" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10" d="M444.75815 254.23657L455 245"/>
+</svg>
+</g>
+  </svg>
