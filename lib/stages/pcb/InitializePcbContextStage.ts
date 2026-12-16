@@ -13,6 +13,7 @@ import {
   getGraphicLayerNames,
   getLineStartEnd,
 } from "./arc-utils"
+import { normalizeLegacyCopperLayers } from "./layer-mapping"
 
 /**
  * InitializePcbContextStage sets up the coordinate transformation
@@ -28,6 +29,8 @@ export class InitializePcbContextStage extends ConverterStage {
       this.finished = true
       return false
     }
+
+    normalizeLegacyCopperLayers(this.ctx.kicadPcb)
 
     // Calculate board center from Edge.Cuts to center the output at (0, 0)
     const center = this.calculateBoardCenter()

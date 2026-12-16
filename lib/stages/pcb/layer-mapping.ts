@@ -1,5 +1,5 @@
 import type { LayerRef, PcbRenderLayer } from "circuit-json"
-import type { KicadPcb } from "kicadts"
+import { type KicadPcb, Layer, Layers, PadLayers, type SxClass } from "kicadts"
 
 const INNER_COPPER_LAYER_REGEX = /^In([1-9]\d*)\.Cu$/
 
@@ -189,4 +189,41 @@ export function getCopperSpanLayerRefsFromLayers(
     getLayerRefsFromLayers(layers, kicadPcb),
     kicadPcb,
   )
+}
+
+// KiCad 5 stored user-defined copper names directly in layer references.
+// Resolve them once on the importer's parsed board, before any stage reads it.
+export function normalizeLegacyCopperLayers(board: KicadPcb) {
+  const aliases = new Map<string, string>()
+  for (const definition of board.layers?.definitions ?? []) {
+    const { index, name, type } = definition
+    if (
+      !name ||
+      index === undefined ||
+      index < 0 ||
+      index > 31 ||
+      !["signal", "power", "mixed", "jumper"].includes(type ?? "") ||
+      mapKicadLayerNameToLayerRef(name)
+    ) {
+      continue
+    }
+
+    const canonical =
+      index === 0 ? "F.Cu" : index === 31 ? "B.Cu" : `In${index}.Cu`
+    aliases.set(name, canonical)
+    definition.name = canonical
+  }
+  if (!aliases.size) return
+
+  const resolve = (name: string) => aliases.get(name) ?? name
+  function visit(node: SxClass) {
+    if (node instanceof Layer || node instanceof Layers) {
+      node.names = node.names.map(resolve)
+    } else if (node instanceof PadLayers) {
+      node.layers = node.layers.map(resolve)
+    } else {
+      for (const child of node.getChildren()) visit(child)
+    }
+  }
+  visit(board)
 }

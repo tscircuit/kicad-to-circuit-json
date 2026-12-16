@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { KicadToCircuitJsonConverter } from "../lib"
 
-test.failing("retain coincident segment endpoints and merge only shared wire joints", () => {
+test("retain coincident segment endpoints and merge only shared wire joints", () => {
   const converter = new KicadToCircuitJsonConverter()
   converter.addFile(
     "board.kicad_pcb",

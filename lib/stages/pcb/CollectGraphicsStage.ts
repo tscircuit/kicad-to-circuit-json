@@ -21,7 +21,10 @@ import {
   getPcbPoint,
 } from "./arc-utils"
 import { rotatePoint } from "./CollectFootprintsStage/process-graphics"
-import { mapKicadJustifyToAnchorAlignment } from "./CollectFootprintsStage/text-utils"
+import {
+  mapKicadJustifyToAnchorAlignment,
+  resolveBoardText,
+} from "./CollectFootprintsStage/text-utils"
 import {
   extractKicadLayerNames,
   getPcbCopperLayerCount,
@@ -867,7 +870,10 @@ export class CollectGraphicsStage extends ConverterStage {
       text._sxEffects?._sxFont?._sxSize?._height ||
       text.effects?.font?.size?.y ||
       1
-    const textValue = text.text || text._text || ""
+    const textValue = resolveBoardText(
+      text.text || text._text || "",
+      this.ctx.kicadPcb,
+    )
     const justify = text._sxEffects?._sxJustify || text.effects?.justify
     const anchorAlignment = mapKicadJustifyToAnchorAlignment(justify)
     const isKnockout = extractKicadLayerNames(text.layer).includes("knockout")

@@ -31,7 +31,7 @@ function custom(size: string, anchor: string, primitives: string) {
 const square =
   "(gr_poly (pts (xy -1 -1) (xy 1 -1) (xy 1 1) (xy -1 1)) (width 0) (fill yes))"
 
-test.failing("only elide rectangular anchors contained in polygon copper", () => {
+test("only elide rectangular anchors contained in polygon copper", () => {
   expect(custom("1 1", "rect", square)).toHaveLength(1)
   const pads = custom(
     "1 1",
@@ -59,7 +59,7 @@ test.failing("only elide rectangular anchors contained in polygon copper", () =>
   ])
 })
 
-test.failing("two end caps and a rectangular anchor form one rotated capsule", () => {
+test("two end caps and a rectangular anchor form one rotated capsule", () => {
   const caps = `(gr_circle (center 0 0.4) (end 0.6 0.4) (width 0) (fill yes))
     (gr_circle (center 0 -0.4) (end 0.6 -0.4) (width 0) (fill yes))`
   const pads = custom("1.2 0.8", "rect", caps + square)
@@ -73,7 +73,7 @@ test.failing("two end caps and a rectangular anchor form one rotated capsule", (
   expect(custom("1.2 0.8", "rect", caps.replace("0.6", "0.7"))).toHaveLength(3)
 })
 
-test.failing("an offset unfilled circle has a hollow center and a separate anchor", () => {
+test("an offset unfilled circle has a hollow center and a separate anchor", () => {
   const pads = custom(
     "0.2 0.2",
     "rect",
@@ -92,7 +92,7 @@ test.failing("an offset unfilled circle has a hollow center and a separate ancho
   expect(area).toBeCloseTo(Math.PI * (1.2 ** 2 - 0.8 ** 2), 2)
 })
 
-test.failing("custom slot retains local dimensions and an explicit board angle", () => {
+test("custom slot retains local dimensions and an explicit board angle", () => {
   for (const angle of [90, 37, -90]) {
     const [slot] = convert(`thru_hole custom (at 0 0 ${angle}) (size 3 2)
       (drill oval 0.4 1.4) (layers "*.Cu" "*.Mask")
