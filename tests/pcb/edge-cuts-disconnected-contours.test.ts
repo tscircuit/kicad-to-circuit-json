@@ -78,3 +78,41 @@ test("keeps near-touching Edge.Cuts segments in one board outline", () => {
   expect(board.outline).toHaveLength(11)
   expect(cutouts).toHaveLength(0)
 })
+
+test("Edge.Cuts polygons define a centered board and polygonal cutout", () => {
+  const converter = new KicadToCircuitJsonConverter()
+  converter.addFile(
+    "polygons.kicad_pcb",
+    `(kicad_pcb (version 20240108)
+    (layers (0 "F.Cu" signal) (31 "B.Cu" signal) (44 "Edge.Cuts" user))
+    (gr_poly (pts (xy 21 31) (xy 23 31) (xy 22 33)) (fill none) (layer "Edge.Cuts"))
+    (gr_poly (pts (xy 20 30) (xy 32 30) (xy 32 36) (xy 28 38) (xy 20 38)) (fill none) (layer "Edge.Cuts"))
+    (gr_poly (pts (xy 0 0) (xy 70 0) (xy 70 70)) (fill none) (layer "F.SilkS"))
+  )`,
+  )
+  converter.runUntilFinished()
+  const output = converter.getOutput()
+  expect(output.find((e) => e.type === "pcb_board")).toMatchObject({
+    width: 12,
+    height: 8,
+    outline: [
+      { x: -6, y: 4 },
+      { x: 6, y: 4 },
+      { x: 6, y: -2 },
+      { x: 2, y: -4 },
+      { x: -6, y: -4 },
+      { x: -6, y: 4 },
+    ],
+  })
+  expect(output.filter((e) => e.type === "pcb_cutout")).toMatchObject([
+    {
+      shape: "polygon",
+      points: [
+        { x: -5, y: 3 },
+        { x: -3, y: 3 },
+        { x: -4, y: 1 },
+        { x: -5, y: 3 },
+      ],
+    },
+  ])
+})

@@ -12,6 +12,7 @@ import {
   getCurvePoints,
   getGraphicLayerNames,
   getLineStartEnd,
+  getEdgeCutPolygons,
 } from "./arc-utils"
 
 /**
@@ -123,6 +124,13 @@ export class InitializePcbContextStage extends ConverterStage {
         segmentLength: 0.25,
         minSegments: 16,
       })) {
+        xs.push(point.x)
+        ys.push(point.y)
+      }
+    }
+
+    for (const polygon of getEdgeCutPolygons(this.ctx.kicadPcb)) {
+      for (const point of polygon) {
         xs.push(point.x)
         ys.push(point.y)
       }

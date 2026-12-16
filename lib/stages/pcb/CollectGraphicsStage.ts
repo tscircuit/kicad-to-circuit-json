@@ -19,6 +19,8 @@ import {
   getGraphicLayerNames,
   getLineStartEnd,
   getPcbPoint,
+  getPolygonPoints,
+  getEdgeCutPolygons,
 } from "./arc-utils"
 import { rotatePoint } from "./CollectFootprintsStage/process-graphics"
 import { mapKicadJustifyToAnchorAlignment } from "./CollectFootprintsStage/text-utils"
@@ -179,6 +181,14 @@ export class CollectGraphicsStage extends ConverterStage {
       if (!layerStr.includes("Edge.Cuts")) continue
 
       edgeCutPrimitives.push(...this.getRectEdgeCutPrimitives(rect))
+    }
+
+    for (const points of getEdgeCutPolygons(this.ctx.kicadPcb)) {
+      for (const [i, start] of points.entries()) {
+        const end = points[(i + 1) % points.length]!
+        if (start.x !== end.x || start.y !== end.y)
+          edgeCutPrimitives.push({ type: "line", start, end })
+      }
     }
 
     edgeCutPrimitives.push(...this.getFootprintEdgeCutPrimitives())
@@ -973,25 +983,7 @@ export class CollectGraphicsStage extends ConverterStage {
       return
     }
 
-    // Extract points from the polygon
-    const ptsData = poly._sxPts?.points || []
-    const points: Array<{ x: number; y: number }> = []
-
-    for (const pt of ptsData) {
-      if (pt.token === "xy") {
-        // Simple XY point
-        points.push({ x: pt.x, y: pt.y })
-      } else if (pt.token === "arc") {
-        // Arc - convert to multiple points
-        const arcPoints = approximateArcPoints({
-          start: { x: pt._sxStart?._x, y: pt._sxStart?._y },
-          mid: { x: pt._sxMid?._x, y: pt._sxMid?._y },
-          end: { x: pt._sxEnd?._x, y: pt._sxEnd?._y },
-        })
-        points.push(...arcPoints)
-      }
-    }
-
+    const points = getPolygonPoints(poly)
     if (points.length < 3) {
       // Need at least 3 points to form a polygon
       return
