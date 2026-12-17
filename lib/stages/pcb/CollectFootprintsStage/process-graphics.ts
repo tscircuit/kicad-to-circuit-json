@@ -507,9 +507,29 @@ export function createFootprintArc(params: {
   const renderLayer = mapKicadLayerToPcbRenderLayer(arc.layer)
   if (!isPcbAnnotationRenderLayer(renderLayer)) return
 
-  const start = arc.start || { x: 0, y: 0 }
-  const mid = arc.mid || { x: 0, y: 0 }
-  const end = arc.end || { x: 0, y: 0 }
+  let start = arc.start || { x: 0, y: 0 }
+  const mid = arc.mid
+  let end = arc.end || { x: 0, y: 0 }
+  let derivedMid: { x: number; y: number } | undefined
+
+  // Files at or before 20210925 write an arc as (start <centre>) (end <arc
+  // start>) (angle <sweep>) with no mid, so the three points the rest of this
+  // function expects have to be derived from the centre, radius and sweep.
+  if (!mid && typeof arc.angle === "number") {
+    const centre = start
+    const radius = Math.hypot(end.x - centre.x, end.y - centre.y)
+    const firstAngle = Math.atan2(end.y - centre.y, end.x - centre.x)
+    const sweep = (arc.angle * Math.PI) / 180
+    const pointAt = (t: number) => ({
+      x: centre.x + radius * Math.cos(firstAngle + sweep * t),
+      y: centre.y + radius * Math.sin(firstAngle + sweep * t),
+    })
+    derivedMid = pointAt(0.5)
+    start = end
+    end = pointAt(1)
+  }
+
+  const midPoint = mid ?? derivedMid ?? { x: 0, y: 0 }
 
   // Rotate arc points by component rotation (negated for Y-axis flip)
   const rotatedStart = rotatePoint({
@@ -517,7 +537,7 @@ export function createFootprintArc(params: {
     ccwRotationDegrees: -footprintPlacement.componentCcwRotationDegrees,
   })
   const rotatedMid = rotatePoint({
-    point: mid,
+    point: midPoint,
     ccwRotationDegrees: -footprintPlacement.componentCcwRotationDegrees,
   })
   const rotatedEnd = rotatePoint({
