@@ -637,6 +637,23 @@ export function createFootprintArc(params: {
   })
 }
 
+function calculatePolygonArea(points: Point[]) {
+  let area = 0
+  for (let i = 0; i < points.length; i++) {
+    const current = points[i]!
+    const next = points[(i + 1) % points.length]!
+    area += current.x * next.y - next.x * current.y
+  }
+  return area / 2
+}
+
+// The outer ring of a Circuit JSON brep shape runs clockwise. A positive
+// signed area means the points run counter-clockwise.
+function getClockwiseRing(points: Point[]) {
+  if (calculatePolygonArea(points) > 0) return [...points].reverse()
+  return points
+}
+
 export function createFootprintPoly(params: {
   ctx: ConverterContext
   poly: FpPoly
@@ -729,6 +746,44 @@ export function createFootprintPoly(params: {
       layer,
       route: [...transformedPts, transformedPts[0]!],
     })
+    return
+  }
+
+  if (renderLayer.endsWith("_silkscreen")) {
+    const isFilled = poly.fill?.filled === true
+    if (isFilled && transformedPts.length >= 3) {
+      const firstPt = transformedPts[0]!
+      const lastPt = transformedPts[transformedPts.length - 1]!
+      const ringPoints =
+        transformedPts.length > 3 &&
+        Math.hypot(firstPt.x - lastPt.x, firstPt.y - lastPt.y) < 1e-6
+          ? transformedPts.slice(0, -1)
+          : transformedPts
+
+      if (ringPoints.length >= 3) {
+        ctx.db.pcb_silkscreen_graphic.insert({
+          pcb_component_id: componentId,
+          layer,
+          shape: "brep",
+          brep_shape: {
+            outer_ring: { vertices: getClockwiseRing(ringPoints) },
+            inner_rings: [],
+          },
+        })
+      }
+    }
+
+    if (strokeWidth > 0) {
+      insertFootprintRoute({
+        ctx,
+        componentId,
+        layer,
+        renderLayer,
+        route: transformedPts,
+        strokeWidth,
+        courtyardRoutes,
+      })
+    }
     return
   }
 
