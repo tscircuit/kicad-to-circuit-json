@@ -242,6 +242,20 @@ function getArcGeometry(params: {
   sweepAngle: number
 } | null {
   const { start, mid, end } = params
+  // For a full turn, start and mid are opposite ends of the diameter.
+  if (getDistance(start, end) <= 1e-6) {
+    const diameter = getDistance(start, mid)
+    if (diameter <= 1e-6) return null
+
+    const center = { x: (start.x + mid.x) / 2, y: (start.y + mid.y) / 2 }
+    return {
+      center,
+      radius: diameter / 2,
+      startAngle: Math.atan2(start.y - center.y, start.x - center.x),
+      sweepAngle: FULL_TURN,
+    }
+  }
+
   const circle = calculateArcCenter({ start, mid, end })
 
   if (!circle) {
