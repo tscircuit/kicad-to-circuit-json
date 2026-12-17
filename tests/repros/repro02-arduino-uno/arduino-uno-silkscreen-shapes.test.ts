@@ -20,6 +20,12 @@ test("Arduino Uno keeps the rectangles and polygons drawn on its silkscreen", ()
   const silkscreenGraphics = circuitJson.filter(
     (element) => element.type === "pcb_silkscreen_graphic",
   )
+  const boardSilkscreenGraphics = silkscreenGraphics.filter(
+    (graphic) => graphic.pcb_component_id === "",
+  )
+  const footprintSilkscreenGraphics = silkscreenGraphics.filter(
+    (graphic) => graphic.pcb_component_id !== "",
+  )
   const boardSilkscreenPaths = circuitJson.filter(
     (element) =>
       element.type === "pcb_silkscreen_path" && element.pcb_component_id === "",
@@ -36,12 +42,14 @@ test("Arduino Uno keeps the rectangles and polygons drawn on its silkscreen", ()
   ])
 
   // The USB-C logo, two polygons on each side
-  expect(silkscreenGraphics.map((graphic) => graphic.layer).sort()).toEqual([
-    "bottom",
-    "bottom",
-    "top",
-    "top",
-  ])
+  expect(
+    boardSilkscreenGraphics.map((graphic) => graphic.layer).sort(),
+  ).toEqual(["bottom", "bottom", "top", "top"])
+
+  // Five footprint pin-1 filled silkscreen triangles on top
+  expect(
+    footprintSilkscreenGraphics.map((graphic) => graphic.layer).sort(),
+  ).toEqual(["top", "top", "top", "top", "top"])
 
   // The logo polygons are filled and have no outline stroke, so the paths on
   // the board are still only its 10 lines on F.SilkS.
