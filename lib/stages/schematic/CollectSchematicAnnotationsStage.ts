@@ -401,7 +401,9 @@ export class CollectSchematicAnnotationsStage extends ConverterStage {
         horizontalJustify: effects?.justify?.horizontal ?? "center",
         verticalJustify: effects?.justify?.vertical ?? "center",
       }),
-      color: options.color ?? TEXT_COLOR,
+      color:
+        options.color ??
+        getKicadTextColor({ font: effects?.font, themeColor: TEXT_COLOR }),
     }
     this.ctx.db.schematic_text.insert(schematicText)
   }
