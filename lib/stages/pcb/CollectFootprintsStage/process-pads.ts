@@ -197,12 +197,22 @@ export function processPad({
       customPrimitiveKicadRotationDegrees,
     })
   }
+  const drillOffsetGeometry =
+    padType === "thru_hole"
+      ? getPlatedHoleOffsetGeometry({
+          ctx,
+          pos: globalPos,
+          drill,
+          padKicadPos,
+          customPrimitiveKicadRotationDegrees,
+        })
+      : undefined
   processSolderPaste({
     ctx,
     footprint,
     pad,
     componentId,
-    position: globalPos,
+    position: drillOffsetGeometry?.padCenter ?? globalPos,
     hasCopper: copperLayers.length > 0,
     pcbSmtPadId,
   })
@@ -669,47 +679,24 @@ export function createPlatedHole(params: {
 
   const outerWidth = size.x
   const outerHeight = size.y
+  const { hasDrillOffset, padCenter, holeOffsetX, holeOffsetY } =
+    getPlatedHoleOffsetGeometry({
+      ctx,
+      pos,
+      drill,
+      padKicadPos,
+      customPrimitiveKicadRotationDegrees,
+    })
 
-  // Build plated hole object based on shape
-  if (padShape === "circle") {
-    // Circular pad with circular hole
-    const platedHole: PcbPlatedHoleCircle = {
-      type: "pcb_plated_hole",
-      shape: "circle",
-      pcb_component_id: componentId,
-      pcb_port_id: pcbPortId,
-      x: pos.x,
-      y: pos.y,
-      port_hints: [pad.number?.toString()],
-      hole_diameter: holeDiameter,
-      outer_diameter: Math.max(outerWidth, outerHeight),
-      layers,
-    } as PcbPlatedHoleCircle
-    ctx.db.pcb_plated_hole.insert(platedHole)
-  } else if (padShape === "oval") {
-    // Oval/pill-shaped pad with pill hole
-    const platedHole: PcbPlatedHoleOval = {
-      type: "pcb_plated_hole",
-      shape: "pill",
-      pcb_component_id: componentId,
-      pcb_port_id: pcbPortId,
-      x: pos.x,
-      y: pos.y,
-      port_hints: [pad.number?.toString()],
-      hole_width: drillY,
-      hole_height: drillX,
-      outer_width: outerWidth,
-      outer_height: outerHeight,
-      ccw_rotation: pad.at?.angle || 0,
-      layers,
-    } as PcbPlatedHoleOval
-    ctx.db.pcb_plated_hole.insert(platedHole)
-  } else if (
-    padShape === "rect" ||
-    padShape === "square" ||
-    padShape === "roundrect"
-  ) {
-    // Rectangular pad with pill hole
+  const insertRectPadPlatedHole = ({
+    rectPadWidth,
+    rectPadHeight,
+    rectBorderRadius,
+  }: {
+    rectPadWidth: number
+    rectPadHeight: number
+    rectBorderRadius?: number
+  }) => {
     const normalizedCcwRotationDegrees = normalizeRotationDegrees(pad.at?.angle)
     if (drillIsOval) {
       if (normalizedCcwRotationDegrees === 0) {
@@ -718,25 +705,21 @@ export function createPlatedHole(params: {
           shape: "pill_hole_with_rect_pad",
           pcb_component_id: componentId,
           pcb_port_id: pcbPortId,
-          x: pos.x,
-          y: pos.y,
+          x: padCenter.x,
+          y: padCenter.y,
           port_hints: [pad.number?.toString()],
           hole_shape: "pill",
           pad_shape: "rect",
           hole_width: drillY,
           hole_height: drillX,
-          rect_pad_width: outerWidth,
-          rect_pad_height: outerHeight,
-          hole_offset_x: 0,
-          hole_offset_y: 0,
+          rect_pad_width: rectPadWidth,
+          rect_pad_height: rectPadHeight,
+          hole_offset_x: holeOffsetX,
+          hole_offset_y: holeOffsetY,
           layers,
         } as PcbHolePillWithRectPad
-        if (padShape === "roundrect") {
-          const roundrectRatio = pad.roundrectRatio
-          if (roundrectRatio !== undefined) {
-            const minDimension = Math.min(outerWidth, outerHeight)
-            platedHole.rect_border_radius = minDimension * roundrectRatio
-          }
+        if (rectBorderRadius !== undefined) {
+          platedHole.rect_border_radius = rectBorderRadius
         }
         ctx.db.pcb_plated_hole.insert(platedHole)
       } else {
@@ -745,8 +728,8 @@ export function createPlatedHole(params: {
           shape: "rotated_pill_hole_with_rect_pad",
           pcb_component_id: componentId,
           pcb_port_id: pcbPortId,
-          x: pos.x,
-          y: pos.y,
+          x: padCenter.x,
+          y: padCenter.y,
           port_hints: [pad.number?.toString()],
           hole_shape: "rotated_pill",
           pad_shape: "rect",
@@ -754,54 +737,168 @@ export function createPlatedHole(params: {
           hole_height: drillX,
           hole_ccw_rotation: normalizedCcwRotationDegrees,
           rect_ccw_rotation: normalizedCcwRotationDegrees,
-          rect_pad_width: outerWidth,
-          rect_pad_height: outerHeight,
-          hole_offset_x: 0,
-          hole_offset_y: 0,
+          rect_pad_width: rectPadWidth,
+          rect_pad_height: rectPadHeight,
+          hole_offset_x: holeOffsetX,
+          hole_offset_y: holeOffsetY,
           layers,
         } as PcbHoleRotatedPillWithRectPad
-        if (padShape === "roundrect") {
-          const roundrectRatio = pad.roundrectRatio
-          if (roundrectRatio !== undefined) {
-            const minDimension = Math.min(outerWidth, outerHeight)
-            platedHole.rect_border_radius = minDimension * roundrectRatio
-          }
+        if (rectBorderRadius !== undefined) {
+          platedHole.rect_border_radius = rectBorderRadius
         }
         ctx.db.pcb_plated_hole.insert(platedHole)
       }
+      return
+    }
+
+    const platedHole: PcbHoleCircularWithRectPad = {
+      type: "pcb_plated_hole",
+      shape: "circular_hole_with_rect_pad",
+      pcb_component_id: componentId,
+      pcb_port_id: pcbPortId,
+      pcb_plated_hole_id: getNextPcbPlatedHoleId(ctx),
+      x: padCenter.x,
+      y: padCenter.y,
+      port_hints: [pad.number?.toString()],
+      hole_shape: "circle",
+      pad_shape: "rect",
+      hole_diameter: holeDiameter,
+      rect_ccw_rotation: pad.at?.angle || 0,
+      rect_pad_width: rectPadWidth,
+      rect_pad_height: rectPadHeight,
+      hole_offset_x: holeOffsetX,
+      hole_offset_y: holeOffsetY,
+      layers,
+    } as PcbHoleCircularWithRectPad
+    if (rectBorderRadius !== undefined) {
+      platedHole.rect_border_radius = rectBorderRadius
+    }
+    ctx.db.pcb_plated_hole.insert(platedHole)
+  }
+
+  // Build plated hole object based on shape
+  if (padShape === "circle") {
+    const outerDiameter = Math.max(outerWidth, outerHeight)
+    if (hasDrillOffset) {
+      insertRectPadPlatedHole({
+        rectPadWidth: outerDiameter,
+        rectPadHeight: outerDiameter,
+        rectBorderRadius: outerDiameter / 2,
+      })
     } else {
-      const platedHole: PcbHoleCircularWithRectPad = {
+      // Circular pad with circular hole
+      const platedHole: PcbPlatedHoleCircle = {
         type: "pcb_plated_hole",
-        shape: "circular_hole_with_rect_pad",
+        shape: "circle",
         pcb_component_id: componentId,
         pcb_port_id: pcbPortId,
-        pcb_plated_hole_id: getNextPcbPlatedHoleId(ctx),
         x: pos.x,
         y: pos.y,
         port_hints: [pad.number?.toString()],
-        hole_shape: "circle",
-        pad_shape: "rect",
         hole_diameter: holeDiameter,
-        rect_ccw_rotation: pad.at?.angle || 0,
-        rect_pad_width: outerWidth,
-        rect_pad_height: outerHeight,
-        hole_offset_x: 0,
-        hole_offset_y: 0,
+        outer_diameter: outerDiameter,
         layers,
-      } as PcbHoleCircularWithRectPad
-      if (padShape === "roundrect") {
-        const roundrectRatio = pad.roundrectRatio
-        if (roundrectRatio !== undefined) {
-          const minDimension = Math.min(outerWidth, outerHeight)
-          platedHole.rect_border_radius = minDimension * roundrectRatio
-        }
-      }
+      } as PcbPlatedHoleCircle
       ctx.db.pcb_plated_hole.insert(platedHole)
     }
+  } else if (padShape === "oval") {
+    if (hasDrillOffset) {
+      insertRectPadPlatedHole({
+        rectPadWidth: outerWidth,
+        rectPadHeight: outerHeight,
+        rectBorderRadius: Math.min(outerWidth, outerHeight) / 2,
+      })
+    } else {
+      // Oval/pill-shaped pad with pill hole
+      const platedHole: PcbPlatedHoleOval = {
+        type: "pcb_plated_hole",
+        shape: "pill",
+        pcb_component_id: componentId,
+        pcb_port_id: pcbPortId,
+        x: pos.x,
+        y: pos.y,
+        port_hints: [pad.number?.toString()],
+        hole_width: drillY,
+        hole_height: drillX,
+        outer_width: outerWidth,
+        outer_height: outerHeight,
+        ccw_rotation: pad.at?.angle || 0,
+        layers,
+      } as PcbPlatedHoleOval
+      ctx.db.pcb_plated_hole.insert(platedHole)
+    }
+  } else if (
+    padShape === "rect" ||
+    padShape === "square" ||
+    padShape === "roundrect"
+  ) {
+    const roundrectRatio = pad.roundrectRatio
+    const rectBorderRadius =
+      padShape === "roundrect" && roundrectRatio !== undefined
+        ? Math.min(outerWidth, outerHeight) * roundrectRatio
+        : undefined
+    insertRectPadPlatedHole({
+      rectPadWidth: outerWidth,
+      rectPadHeight: outerHeight,
+      rectBorderRadius,
+    })
   }
 
   if (ctx.stats) {
     ctx.stats.pads = (ctx.stats.pads || 0) + 1
+  }
+}
+
+/**
+ * Resolves a KiCad pad's drill offset into Circuit JSON pad center + hole offset.
+ * In KiCad, pad.at is the drill center and (drill ... (offset x y)) shifts the
+ * copper pad center in pad-local KiCad coordinates (Y-down). In Circuit JSON,
+ * (x, y) is the copper pad center and (x + hole_offset_x, y + hole_offset_y)
+ * is the drill center.
+ */
+function getPlatedHoleOffsetGeometry(params: {
+  ctx: ConverterContext
+  pos: Point
+  drill: FootprintPad["drill"]
+  padKicadPos: Point
+  customPrimitiveKicadRotationDegrees: number
+}): {
+  hasDrillOffset: boolean
+  padCenter: Point
+  holeOffsetX: number
+  holeOffsetY: number
+} {
+  const { ctx, pos, drill, padKicadPos, customPrimitiveKicadRotationDegrees } =
+    params
+  const rawOffsetX = drill?.offset?.x ?? 0
+  const rawOffsetY = drill?.offset?.y ?? 0
+  const hasDrillOffset =
+    Math.abs(rawOffsetX) > 1e-9 || Math.abs(rawOffsetY) > 1e-9
+
+  if (!hasDrillOffset || !ctx.k2cMatPcb) {
+    return {
+      hasDrillOffset: false,
+      padCenter: pos,
+      holeOffsetX: 0,
+      holeOffsetY: 0,
+    }
+  }
+
+  const rotatedPadOffsetKicad = rotatePoint({
+    point: { x: rawOffsetX, y: rawOffsetY },
+    ccwRotationDegrees: customPrimitiveKicadRotationDegrees,
+  })
+  const padCenter = applyToPoint(ctx.k2cMatPcb, {
+    x: padKicadPos.x + rotatedPadOffsetKicad.x,
+    y: padKicadPos.y + rotatedPadOffsetKicad.y,
+  })
+  const normalizeZero = (value: number) => (Math.abs(value) < 1e-12 ? 0 : value)
+
+  return {
+    hasDrillOffset: true,
+    padCenter,
+    holeOffsetX: normalizeZero(pos.x - padCenter.x),
+    holeOffsetY: normalizeZero(pos.y - padCenter.y),
   }
 }
 
