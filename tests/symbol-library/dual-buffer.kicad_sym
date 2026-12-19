@@ -1,0 +1,30 @@
+(kicad_symbol_lib (version 20231120) (generator kicad_symbol_editor)
+  (symbol "Dual_Buffer"
+    (pin_names (offset 0.508))
+    (in_bom yes) (on_board yes)
+    (property "Reference" "U" (at 0 5.08 0) (effects (font (size 1.27 1.27))))
+    (property "Value" "Dual_Buffer" (at 0 -7.62 0) (effects (font (size 1.27 1.27))))
+    (symbol "Dual_Buffer_0_0"
+      (pin input line (at 0 -5.08 90) (length 2.54)
+        (name "EN" (effects (font (size 1.27 1.27))))
+        (number "5" (effects (font (size 1.27 1.27))))))
+    (symbol "Dual_Buffer_0_1"
+      (rectangle (start -5.08 2.54) (end 5.08 -2.54)
+        (stroke (width 0) (type default)) (fill (type background))))
+    (symbol "Dual_Buffer_0_2"
+      (polyline (pts (xy -5.08 5.08) (xy -5.08 -5.08) (xy 5.08 0) (xy -5.08 5.08))
+        (stroke (width 0) (type default)) (fill (type none))))
+    (symbol "Dual_Buffer_1_0"
+      (pin input line (at -7.62 0 0) (length 2.54)
+        (name "A1" (effects (font (size 1.27 1.27))))
+        (number "1" (effects (font (size 1.27 1.27)))))
+      (pin output line (at 7.62 0 180) (length 2.54)
+        (name "Y1" (effects (font (size 1.27 1.27))))
+        (number "2" (effects (font (size 1.27 1.27))))))
+    (symbol "Dual_Buffer_2_0"
+      (pin input line (at -7.62 0 0) (length 2.54)
+        (name "A2" (effects (font (size 1.27 1.27))))
+        (number "3" (effects (font (size 1.27 1.27)))))
+      (pin output line (at 7.62 0 180) (length 2.54)
+        (name "Y2" (effects (font (size 1.27 1.27))))
+        (number "4" (effects (font (size 1.27 1.27))))))))

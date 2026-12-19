@@ -63,7 +63,7 @@ type SymbolGeometryParams = {
 
 type SymbolPartsParams = {
   librarySymbol: SchematicSymbol
-  instance: SchematicSymbol
+  instance: Pick<SchematicSymbol, "bodyStyle">
   unit: number
 }
 
@@ -98,6 +98,16 @@ export const getSymbolUnitCount = (librarySymbol: SchematicSymbol): number =>
     0,
     ...librarySymbol.subSymbols.map(
       (subSymbol) => getSubSymbolUnitAndBodyStyle(subSymbol)?.unit ?? 0,
+    ),
+  )
+
+export const getSymbolBodyStyleCount = (
+  librarySymbol: SchematicSymbol,
+): number =>
+  Math.max(
+    1,
+    ...librarySymbol.subSymbols.map(
+      (subSymbol) => getSubSymbolUnitAndBodyStyle(subSymbol)?.bodyStyle ?? 0,
     ),
   )
 
