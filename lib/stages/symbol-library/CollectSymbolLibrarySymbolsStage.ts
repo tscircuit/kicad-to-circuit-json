@@ -23,12 +23,9 @@ import type {
 import type {
   SchematicSymbol as KicadSchematicSymbol,
   SymbolArc,
-  SymbolCircle,
   SymbolPin,
   SymbolPolyline,
   SymbolProperty,
-  SymbolRectangle,
-  SymbolText,
 } from "kicadts"
 import {
   applyToPoint,
@@ -44,7 +41,13 @@ import {
   parseKicadOverlineText,
 } from "../../utils/parse-kicad-overline-text"
 
+import {
+  getApplicableSymbolParts,
+  getSymbolBodyStyleCount,
+  getSymbolUnitCount,
+} from "../schematic/emitKicadSymbolGeometry"
 import { getSchematicFontSize } from "../schematic/utils/getSchematicFontSize"
+import { getSymbolUnitSuffix } from "../schematic/utils/getSymbolUnitSuffix"
 import { rotationToDirection } from "../schematic/utils/rotationToDirection"
 import {
   inferSourceComponentFtype,
@@ -171,13 +174,35 @@ export class CollectSymbolLibrarySymbolsStage extends ConverterStage {
       sourcePortIdByPinNumber.set(pinNumber, sourcePort.source_port_id)
     }
 
-    this.createSchematicPreview({
-      symbol,
-      pins,
-      schematicSymbolId: schematicSymbol.schematic_symbol_id,
-      sourceComponentId: sourceComponent.source_component_id,
-      sourcePortIdByPinNumber,
-    })
+    // KiCad exports one drawing per unit and body style. All drawings of a
+    // package share the physical pins, including pins common to every unit.
+    const unitCount = Math.max(1, getSymbolUnitCount(symbol))
+    const styleCount = getSymbolBodyStyleCount(symbol)
+
+    for (let unit = 1; unit <= unitCount; unit++) {
+      const unitSuffix = getSymbolUnitSuffix({
+        librarySymbol: symbol,
+        sheetInstance: { unit },
+        kicadProject: undefined,
+      })
+
+      for (let bodyStyle = 1; bodyStyle <= styleCount; bodyStyle++) {
+        const parts = getApplicableSymbolParts({
+          librarySymbol: symbol,
+          instance: { bodyStyle },
+          unit,
+        })
+
+        this.createSchematicPreview({
+          symbol,
+          parts,
+          unitSuffix,
+          schematicSymbolId: schematicSymbol.schematic_symbol_id,
+          sourceComponentId: sourceComponent.source_component_id,
+          sourcePortIdByPinNumber,
+        })
+      }
+    }
 
     if (this.ctx.stats) {
       this.ctx.stats.components = (this.ctx.stats.components || 0) + 1
@@ -208,61 +233,23 @@ export class CollectSymbolLibrarySymbolsStage extends ConverterStage {
     ]
   }
 
-  private collectPolylines(symbol: KicadSchematicSymbol): SymbolPolyline[] {
-    return [
-      ...symbol.polylines,
-      ...symbol.subSymbols.flatMap((subSymbol) =>
-        this.collectPolylines(subSymbol),
-      ),
-    ]
-  }
-
-  private collectRectangles(symbol: KicadSchematicSymbol): SymbolRectangle[] {
-    return [
-      ...symbol.rectangles,
-      ...symbol.subSymbols.flatMap((subSymbol) =>
-        this.collectRectangles(subSymbol),
-      ),
-    ]
-  }
-
-  private collectCircles(symbol: KicadSchematicSymbol): SymbolCircle[] {
-    return [
-      ...symbol.circles,
-      ...symbol.subSymbols.flatMap((subSymbol) =>
-        this.collectCircles(subSymbol),
-      ),
-    ]
-  }
-
-  private collectArcs(symbol: KicadSchematicSymbol): SymbolArc[] {
-    return [
-      ...symbol.arcs,
-      ...symbol.subSymbols.flatMap((subSymbol) => this.collectArcs(subSymbol)),
-    ]
-  }
-
-  private collectTexts(symbol: KicadSchematicSymbol): SymbolText[] {
-    return [
-      ...symbol.texts,
-      ...symbol.subSymbols.flatMap((subSymbol) => this.collectTexts(subSymbol)),
-    ]
-  }
-
   private createSchematicPreview(params: {
     symbol: KicadSchematicSymbol
-    pins: SymbolPin[]
+    parts: KicadSchematicSymbol[]
+    unitSuffix: string
     schematicSymbolId: string
     sourceComponentId: string
     sourcePortIdByPinNumber: Map<string, string>
   }) {
     const {
       symbol,
-      pins,
+      parts,
+      unitSuffix,
       schematicSymbolId,
       sourceComponentId,
       sourcePortIdByPinNumber,
     } = params
+    const pins = parts.flatMap((part) => part.pins)
     const bounds = this.getPinBounds(pins)
     const origin = this.getPreviewCenter()
     // Single matrix that maps KiCad symbol coordinates into schematic space
@@ -273,7 +260,7 @@ export class CollectSymbolLibrarySymbolsStage extends ConverterStage {
       translate(origin.x, origin.y),
       scale(this.getPreviewScale(bounds)),
     )
-    const bodyBox = this.getBodyBox({ symbol, transform })
+    const bodyBox = this.getBodyBox({ parts, transform })
 
     const schematicComponentData: SchematicComponentData = {
       source_component_id: sourceComponentId,
@@ -323,7 +310,7 @@ export class CollectSymbolLibrarySymbolsStage extends ConverterStage {
     }
 
     this.createSchematicPrimitives({
-      symbol,
+      parts,
       schematicComponentId: schematicComponent.schematic_component_id,
       schematicSymbolId,
       transform,
@@ -331,6 +318,7 @@ export class CollectSymbolLibrarySymbolsStage extends ConverterStage {
 
     this.createPropertyTextPrimitives({
       symbol,
+      unitSuffix,
       schematicComponentId: schematicComponent.schematic_component_id,
       schematicSymbolId,
       transform,
@@ -377,16 +365,15 @@ export class CollectSymbolLibrarySymbolsStage extends ConverterStage {
   }
 
   private createSchematicPrimitives(params: {
-    symbol: KicadSchematicSymbol
+    parts: KicadSchematicSymbol[]
     schematicComponentId: string
     schematicSymbolId: string
     transform: Matrix
   }) {
-    const { symbol, schematicComponentId, schematicSymbolId, transform } =
-      params
+    const { parts, schematicComponentId, schematicSymbolId, transform } = params
     const scale = this.scaleOf(transform)
 
-    for (const polyline of this.collectPolylines(symbol)) {
+    for (const polyline of parts.flatMap((part) => part.polylines)) {
       this.createPolylinePrimitives({
         polyline,
         schematicComponentId,
@@ -395,7 +382,7 @@ export class CollectSymbolLibrarySymbolsStage extends ConverterStage {
       })
     }
 
-    for (const rectangle of this.collectRectangles(symbol)) {
+    for (const rectangle of parts.flatMap((part) => part.rectangles)) {
       // The background-filled body rectangle is rendered by circuit-to-svg as
       // the component box (see createSchematicPreview), so it is not emitted as
       // a primitive here.
@@ -429,7 +416,7 @@ export class CollectSymbolLibrarySymbolsStage extends ConverterStage {
       this.ctx.db.schematic_rect.insert(rectData)
     }
 
-    for (const circle of this.collectCircles(symbol)) {
+    for (const circle of parts.flatMap((part) => part.circles)) {
       const center = this.getShapePoint(circle, "center")
       const radius = this.getShapeNumber(circle, "radius")
       if (!center || radius === undefined) continue
@@ -451,7 +438,7 @@ export class CollectSymbolLibrarySymbolsStage extends ConverterStage {
       this.ctx.db.schematic_circle.insert(circleData)
     }
 
-    for (const arc of this.collectArcs(symbol)) {
+    for (const arc of parts.flatMap((part) => part.arcs)) {
       const arcPoints = this.getArcPoints(arc)
       if (!arcPoints) continue
 
@@ -488,7 +475,7 @@ export class CollectSymbolLibrarySymbolsStage extends ConverterStage {
       this.ctx.db.schematic_arc.insert(arcData)
     }
 
-    for (const text of this.collectTexts(symbol)) {
+    for (const text of parts.flatMap((part) => part.texts)) {
       if (!text.value) continue
 
       const textData: SchematicTextData = {
@@ -513,6 +500,7 @@ export class CollectSymbolLibrarySymbolsStage extends ConverterStage {
 
   private createPropertyTextPrimitives(params: {
     symbol: KicadSchematicSymbol
+    unitSuffix: string
     schematicComponentId: string
     schematicSymbolId: string
     transform: Matrix
@@ -528,7 +516,10 @@ export class CollectSymbolLibrarySymbolsStage extends ConverterStage {
       const textData: SchematicTextData = {
         schematic_component_id: schematicComponentId,
         schematic_symbol_id: schematicSymbolId,
-        text: property.value,
+        text:
+          property.key === "Reference" && params.unitSuffix
+            ? `${property.value}?${params.unitSuffix}`
+            : property.value,
         font_size: Math.max(
           0.1,
           getSchematicFontSize({
@@ -632,11 +623,11 @@ export class CollectSymbolLibrarySymbolsStage extends ConverterStage {
    * schematic_component box. Returns null for symbols without a body rectangle.
    */
   private getBodyBox(params: {
-    symbol: KicadSchematicSymbol
+    parts: KicadSchematicSymbol[]
     transform: Matrix
   }): { center: Point; width: number; height: number } | null {
-    const { symbol, transform } = params
-    for (const rectangle of this.collectRectangles(symbol)) {
+    const { parts, transform } = params
+    for (const rectangle of parts.flatMap((part) => part.rectangles)) {
       if (this.getShapeFillType(rectangle) !== "background") continue
 
       const startPoint = this.getShapePoint(rectangle, "start")
