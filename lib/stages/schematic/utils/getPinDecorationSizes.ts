@@ -42,6 +42,7 @@ export function getPinDecorationSizes({
     kicadProject?.schematic?.drawing?.pin_symbol_size ??
     DEFAULT_PIN_SYMBOL_SIZE_MILS
   if (
+    !Number.isFinite(pinSymbolSizeMils) ||
     pinSymbolSizeMils < MIN_PIN_SYMBOL_SIZE_MILS ||
     pinSymbolSizeMils > MAX_PIN_SYMBOL_SIZE_MILS
   ) {

@@ -38,10 +38,13 @@ export function getPinTextPlacements({
   isNameDrawn: boolean
 }): { name: PinTextPlacement; number: PinTextPlacement } {
   const pinLength = Math.hypot(pinEnd.x - pinStart.x, pinEnd.y - pinStart.y)
-  const intoSymbol = {
-    x: (pinEnd.x - pinStart.x) / pinLength,
-    y: (pinEnd.y - pinStart.y) / pinLength,
-  }
+  const intoSymbol =
+    pinLength > 0 && Number.isFinite(pinLength)
+      ? {
+          x: (pinEnd.x - pinStart.x) / pinLength,
+          y: (pinEnd.y - pinStart.y) / pinLength,
+        }
+      : { x: 1, y: 0 }
   const pinMiddle = {
     x: (pinStart.x + pinEnd.x) / 2,
     y: (pinStart.y + pinEnd.y) / 2,

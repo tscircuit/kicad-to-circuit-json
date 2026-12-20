@@ -37,6 +37,14 @@ export function getKicadTextColor({
   if (!font?.color) return themeColor
 
   const { r, g, b, a } = font.color
+  if (
+    !Number.isFinite(r) ||
+    !Number.isFinite(g) ||
+    !Number.isFinite(b) ||
+    !Number.isFinite(a)
+  ) {
+    return themeColor
+  }
   if (r === 0 && g === 0 && b === 0 && a === 0) return themeColor
 
   if (a === 1 || isKicadStrokeFont(font.face)) return `rgb(${r}, ${g}, ${b})`
