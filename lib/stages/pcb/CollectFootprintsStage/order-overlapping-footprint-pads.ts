@@ -58,6 +58,7 @@ function findConnectedPadIndexGroups(
       }
     }
 
+    connectedIndexes.sort((a, b) => a - b)
     connectedGroups.push(connectedIndexes)
   }
 

@@ -27,9 +27,12 @@ export function getChamferedPadPoints({
     const previous = corners[(i + 3) % 4]!
     const next = corners[(i + 1) % 4]!
     const chamfered = chamferCorners.includes(corner.name)
-    const distance =
-      Math.min(width, height) * (chamfered ? chamferRatio : roundrectRatio)
-    if (distance === 0) {
+    const rawRatio = chamfered ? chamferRatio : roundrectRatio
+    const clampedRatio = Number.isFinite(rawRatio)
+      ? Math.max(0, Math.min(0.5, rawRatio))
+      : 0
+    const distance = Math.min(width, height) * clampedRatio
+    if (distance <= 0) {
       points.push({ x: corner.x, y: corner.y })
       continue
     }

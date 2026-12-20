@@ -23,7 +23,9 @@ function getCharCodeSetting(
   range: { min: number; max: number },
   defaultCharCode: number,
 ): number {
-  if (typeof value !== "number") return defaultCharCode
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return defaultCharCode
+  }
 
   const code = Math.trunc(value)
   if (code < range.min || code > range.max) return defaultCharCode
@@ -67,7 +69,9 @@ export function getSymbolUnitSuffix({
   kicadProject: KicadProject | undefined
 }): string {
   if (!librarySymbol || getSymbolUnitCount(librarySymbol) <= 1) return ""
-  if (sheetInstance.unit < 1) return ""
+  if (!Number.isInteger(sheetInstance.unit) || sheetInstance.unit < 1) {
+    return ""
+  }
 
   const unitNotation = kicadProject?.schematic
   const firstUnitId = getCharCodeSetting(

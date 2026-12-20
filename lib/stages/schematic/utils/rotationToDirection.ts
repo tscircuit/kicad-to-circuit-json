@@ -1,6 +1,8 @@
 export function rotationToDirection(
   rotation: number,
 ): "left" | "right" | "up" | "down" {
+  if (!Number.isFinite(rotation)) return "up"
+
   // Normalize rotation to 0-360 range
   const normalized = ((rotation % 360) + 360) % 360
 

@@ -19,7 +19,7 @@ export type KicadNetElement =
 function isKicadNetReference(
   netElement: KicadNetElement,
 ): netElement is KicadNetReference {
-  if (typeof netElement !== "object") return false
+  if (!netElement || typeof netElement !== "object") return false
 
   return (
     "id" in netElement ||
@@ -30,8 +30,10 @@ function isKicadNetReference(
 }
 
 function getNet(netElement: KicadNetElement): KicadNet | undefined {
+  if (!netElement) return undefined
+
   if (typeof netElement === "object" && "net" in netElement) {
-    return netElement.net
+    return netElement.net ?? undefined
   }
 
   if (isKicadNetReference(netElement)) return netElement
@@ -52,9 +54,9 @@ export function getKicadNetKey(
   netElement: KicadNetElement,
 ): KicadNetKey | null {
   const net = getNet(netElement)
-  if (net === undefined) return null
+  if (net === undefined || net === null) return null
 
-  if (typeof net === "number") return net
+  if (typeof net === "number") return Number.isFinite(net) ? net : null
 
   if (typeof net === "string") {
     if (net.trim() === "") return null
@@ -62,7 +64,9 @@ export function getKicadNetKey(
   }
 
   const numericKey = net.id ?? net.number ?? net.ordinal
-  if (typeof numericKey === "number") return numericKey
+  if (typeof numericKey === "number" && Number.isFinite(numericKey)) {
+    return numericKey
+  }
 
   const name = net.name
 
@@ -78,9 +82,16 @@ export function getKicadNetName(
 
   if (typeof net === "string") {
     name = net
-  } else if (typeof net === "object") {
+  } else if (net && typeof net === "object") {
     name = net.name
-  } else if (typeof netElement === "object" && "netName" in netElement) {
+  }
+
+  if (
+    (typeof name !== "string" || name.trim() === "") &&
+    netElement &&
+    typeof netElement === "object" &&
+    "netName" in netElement
+  ) {
     name = netElement.netName
   }
 
