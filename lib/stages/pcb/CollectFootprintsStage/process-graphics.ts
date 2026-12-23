@@ -324,7 +324,7 @@ export function createFootprintRect(params: {
   )
 
   if (copperLayer) {
-    if (strokeWidth > 0) {
+    if (rect.fill !== true && strokeWidth > 0) {
       ctx.warnings ??= []
       ctx.warnings.push(
         `Footprint ${params.footprintReference ?? componentId}: copper rectangle outline stroke (${strokeWidth}mm) on ${rect.layer?.names.join(" ")} is not supported and was not imported.`,
@@ -332,6 +332,8 @@ export function createFootprintRect(params: {
     }
     if (rect.fill !== true || width <= 0 || height <= 0) return
 
+    const copperWidth = width + strokeWidth
+    const copperHeight = height + strokeWidth
     const rightAngleTurns = getRightAngleTurns(normalizedRotation)
     if (rightAngleTurns !== null) {
       const swapAxes = Math.abs(rightAngleTurns) % 2 === 1
@@ -340,8 +342,8 @@ export function createFootprintRect(params: {
         shape: "rect",
         x: centerPos.x,
         y: centerPos.y,
-        width: swapAxes ? height : width,
-        height: swapAxes ? width : height,
+        width: swapAxes ? copperHeight : copperWidth,
+        height: swapAxes ? copperWidth : copperHeight,
         layer: copperLayer,
         port_hints: [],
       }
@@ -352,8 +354,8 @@ export function createFootprintRect(params: {
         shape: "rotated_rect",
         x: centerPos.x,
         y: centerPos.y,
-        width,
-        height,
+        width: copperWidth,
+        height: copperHeight,
         ccw_rotation: normalizedRotation,
         layer: copperLayer,
         port_hints: [],
