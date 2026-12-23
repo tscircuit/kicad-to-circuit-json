@@ -20,6 +20,7 @@ test("schematic symbol text preserves overlines, justify, color, hide, and insta
             (justify left top)
           )
         )
+        (text "VERT" (at 2 0 900) (effects (font (size 1 1))))
         (text "HIDDEN_NOTE" (at 0 -1.27 0)
           (effects
             (font (size 1.27 1.27))
@@ -51,6 +52,7 @@ test("schematic symbol text preserves overlines, justify, color, hide, and insta
     .getOutput()
     .filter((el): el is SchematicText => el.type === "schematic_text")
 
+  expect(texts.find((t) => t.text === "VERT")?.rotation).toBeCloseTo(0)
   expect(texts.find((t) => t.text === "HIDDEN_NOTE")).toBeUndefined()
 
   const resetText = texts.find((t) => t.text === "RESET")
@@ -73,6 +75,7 @@ test("symbol library converter preserves symbol text overlines, justify, color, 
           (justify right bottom)
         )
       )
+      (text "VERT" (at 2 0 900) (effects (font (size 1 1))))
       (text "SECRET" (at 0 -2.54 0)
         (effects
           (font (size 1.27 1.27))
@@ -97,6 +100,7 @@ test("symbol library converter preserves symbol text overlines, justify, color, 
     .getOutput()
     .filter((el): el is SchematicText => el.type === "schematic_text")
 
+  expect(texts.find((t) => t.text === "VERT")?.rotation).toBeCloseTo(-90)
   expect(texts.find((t) => t.text === "SECRET")).toBeUndefined()
 
   const csText = texts.find((t) => t.text === "ACSB")

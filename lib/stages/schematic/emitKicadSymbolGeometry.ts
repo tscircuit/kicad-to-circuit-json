@@ -24,7 +24,7 @@ import {
 } from "transformation-matrix"
 import type { ConverterContext } from "../../types"
 import { parseKicadOverlineText } from "../../utils/parse-kicad-overline-text"
-import { getCssTextColorFromKicadColor } from "./utils/getCssTextColorFromKicadColor"
+import { getKicadTextColor } from "./utils/getKicadTextColor"
 import { getPinDecorationSizes } from "./utils/getPinDecorationSizes"
 import { getPinGraphicStyleShapes } from "./utils/getPinGraphicStyleShapes"
 import { getPinTextPlacements } from "./utils/getPinTextPlacements"
@@ -499,6 +499,8 @@ const emitSymbolText = (params: {
   const placement = getSymbolFieldTextPlacement({
     instance,
     property: text,
+    // Library graphic text uses tenths of a degree, unlike fields.
+    angle: (text.at?.angle ?? 0) / 10,
   })
   ctx.db.schematic_text.insert({
     text: label.text,
@@ -512,9 +514,10 @@ const emitSymbolText = (params: {
     ),
     position: applyToPoint(transform, text.at ?? { x: 0, y: 0 }),
     ...placement,
-    color:
-      getCssTextColorFromKicadColor(text.effects?.font?.color) ??
-      SYMBOL_STROKE_COLOR,
+    color: getKicadTextColor({
+      font: text.effects?.font,
+      themeColor: SYMBOL_STROKE_COLOR,
+    }),
   })
 }
 

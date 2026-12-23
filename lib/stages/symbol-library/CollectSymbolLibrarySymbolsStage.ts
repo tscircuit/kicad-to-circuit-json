@@ -44,7 +44,7 @@ import {
   parseKicadOverlineText,
 } from "../../utils/parse-kicad-overline-text"
 
-import { getCssTextColorFromKicadColor } from "../schematic/utils/getCssTextColorFromKicadColor"
+import { getKicadTextColor } from "../schematic/utils/getKicadTextColor"
 import { getSchematicFontSize } from "../schematic/utils/getSchematicFontSize"
 import { getSchematicTextAnchor } from "../schematic/utils/getSchematicTextAnchor"
 import { rotationToDirection } from "../schematic/utils/rotationToDirection"
@@ -507,14 +507,15 @@ export class CollectSymbolLibrarySymbolsStage extends ConverterStage {
           }),
         ),
         position: applyToPoint(transform, text.at ?? { x: 0, y: 0 }),
-        rotation: -(text.at?.angle ?? 0),
+        rotation: -(text.at?.angle ?? 0) / 10,
         anchor: getSchematicTextAnchor({
           horizontalJustify: text.effects?.justify?.horizontal ?? "center",
           verticalJustify: text.effects?.justify?.vertical ?? "center",
         }),
-        color:
-          getCssTextColorFromKicadColor(text.effects?.font?.color) ??
-          DEFAULT_STROKE_COLOR,
+        color: getKicadTextColor({
+          font: text.effects?.font,
+          themeColor: DEFAULT_STROKE_COLOR,
+        }),
       }
       this.ctx.db.schematic_text.insert(textData)
     }
