@@ -35,13 +35,15 @@ const VERTICAL_FIELD_TEXT_ROTATION = -90
 export function getSymbolFieldTextPlacement({
   instance,
   property,
+  angle = property.at?.angle ?? 0,
 }: {
   instance: SchematicSymbol
-  property: SymbolProperty
+  angle?: number
+  property: Pick<SymbolProperty, "at" | "effects">
 }): Pick<SchematicText, "rotation" | "anchor"> {
   const fieldOrientation = compose(
     createSymbolOrientationTransform(instance),
-    rotateDEG(property.at?.angle ?? 0),
+    rotateDEG(angle),
   )
   const writingDirection = applyToPoint(fieldOrientation, { x: 1, y: 0 })
   const glyphTopDirection = applyToPoint(fieldOrientation, { x: 0, y: 1 })
