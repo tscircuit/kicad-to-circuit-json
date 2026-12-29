@@ -119,7 +119,11 @@ export class CollectSourceTracesStage extends ConverterStage {
 
       // Every numbered copper contact needs a resolvable source port, even
       // without a net. Paste apertures and mechanical holes have no PCB port.
-      const sourcePortId = getSourcePortIdForPad({ componentId, footprint, pad })
+      const sourcePortId = getSourcePortIdForPad({
+        componentId,
+        footprint,
+        pad,
+      })
       if (!sourcePortId || !pcbSourcePortIds.has(sourcePortId)) continue
       this.ensureSourcePort({
         sourcePortId,
