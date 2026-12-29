@@ -10,6 +10,7 @@ export interface KicadNetClass {
   priority?: number
   /** KiCad 9+ omits the track width of a class that does not set one. */
   track_width?: number
+  clearance?: number
   /** KiCad 6 lists the member nets inside the class. */
   nets?: string[]
 }
@@ -63,6 +64,9 @@ export interface ConverterContext {
   db: CircuitJsonUtilObjects
   kicadPcb?: KicadPcb
   kicadProject?: KicadProject
+  kicadPcbPath?: string
+  kicadProjectPath?: string
+  legacyNetClasses?: KicadNetClass[]
   kicadSch?: KicadSch
   kicadSymbolLib?: KicadSym
   standaloneFootprintConversion?: boolean
@@ -83,6 +87,16 @@ export interface ConverterContext {
 
   // Diagnostics
   warnings?: string[]
+  /** Original, unscaled KiCad inputs to each imported rule, not CJ elements. */
+  designRuleSources?: {
+    file: string
+    rule: string
+    valueMm: number
+    netClass?: string
+    kicadNetName?: string
+    targetId: string
+    field: string
+  }[]
   stats?: {
     components?: number
     pads?: number
