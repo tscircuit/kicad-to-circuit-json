@@ -86,11 +86,14 @@ export class KicadToCircuitJsonConverter {
       stats: {},
     }
     if (
-      projectFile && !pcb &&
+      projectFile &&
+      !pcb &&
       (this.ctx.kicadProject?.board?.design_settings?.rules ||
         this.ctx.kicadProject?.net_settings?.classes?.length)
     ) {
-      warnings.push(`${projectFile}: no .kicad_pcb supplied; PCB rules not applied`)
+      warnings.push(
+        `${projectFile}: no .kicad_pcb supplied; PCB rules not applied`,
+      )
     }
 
     // Build the pipeline based on what files are present

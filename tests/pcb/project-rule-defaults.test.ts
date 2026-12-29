@@ -3,11 +3,14 @@ import { KicadToCircuitJsonConverter } from "../../lib"
 
 test("a PCB without rules gets no dimensions from presets or routed copper", (): void => {
   const converter = new KicadToCircuitJsonConverter()
-  converter.addFile("bare.kicad_pcb", `(kicad_pcb
+  converter.addFile(
+    "bare.kicad_pcb",
+    `(kicad_pcb
     (setup (last_trace_width 0.17) (via_size 0.64) (via_drill 0.31))
     (gr_rect (start 0 0) (end 10 10) (layer "Edge.Cuts") (width 0.05))
     (net 1 CLK)
-    (segment (start 2 3) (end 8 3) (width 0.33) (layer "F.Cu") (net 1)))`)
+    (segment (start 2 3) (end 8 3) (width 0.33) (layer "F.Cu") (net 1)))`,
+  )
 
   const output = converter.getOutput()
   const board = output.find((e) => e.type === "pcb_board")

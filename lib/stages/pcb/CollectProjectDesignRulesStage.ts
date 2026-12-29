@@ -59,8 +59,16 @@ type ClassSource = {
 
 // Colors and schematic line styles aren't PCB constraints.
 const CLASS_METADATA = new Set([
-  "name", "priority", "nets", "pcb_color", "schematic_color", "line_style",
-  "bus_width", "wire_width", "track_width", "clearance",
+  "name",
+  "priority",
+  "nets",
+  "pcb_color",
+  "schematic_color",
+  "line_style",
+  "bus_width",
+  "wire_width",
+  "track_width",
+  "clearance",
 ])
 
 /** Board minima and nominal class widths have different scopes and meanings. */
@@ -78,11 +86,14 @@ export class CollectProjectDesignRulesStage extends ConverterStage {
     const kicadRules = this.ctx.kicadProject?.board?.design_settings?.rules
     const setup = this.ctx.kicadPcb?.setup
     const boardRules: ManufacturingDrcProperties = {}
-    const inputs: [file: string, rule: string, value: unknown, key: string][] = []
+    const inputs: [file: string, rule: string, value: unknown, key: string][] =
+      []
     for (const [key, value] of Object.entries(kicadRules ?? {})) {
       inputs.push([
         this.ctx.kicadProjectPath ?? ".kicad_pro",
-        `board.design_settings.rules.${key}`, value, key,
+        `board.design_settings.rules.${key}`,
+        value,
+        key,
       ])
     }
     if (setup) {
@@ -92,8 +103,18 @@ export class CollectProjectDesignRulesStage extends ConverterStage {
         [file, "setup.trace_min", setup.traceMin, "min_track_width"],
         [file, "setup.via_min_size", setup.viaMinSize, "min_via_diameter"],
         [file, "setup.via_min_drill", setup.viaMinDrill, "min_via_drill"],
-        [file, "setup.uvia_min_size", setup.uviaMinSize, "min_microvia_diameter"],
-        [file, "setup.uvia_min_drill", setup.uviaMinDrill, "min_microvia_drill"],
+        [
+          file,
+          "setup.uvia_min_size",
+          setup.uviaMinSize,
+          "min_microvia_diameter",
+        ],
+        [
+          file,
+          "setup.uvia_min_drill",
+          setup.uviaMinDrill,
+          "min_microvia_drill",
+        ],
         [file, "setup.uvias_allowed", setup.uviasAllowed, "allow_microvias"],
         [file, "setup.zone_clearance", setup.zoneClearance, "zone_clearance"],
       )
@@ -114,7 +135,9 @@ export class CollectProjectDesignRulesStage extends ConverterStage {
       }
       const unsupported = UNSUPPORTED_SCOPES[key as BoardRule]
       if (unsupported) {
-        this.ctx.warnings?.push(`${file}: ${rule} unsupported for ${unsupported}`)
+        this.ctx.warnings?.push(
+          `${file}: ${rule} unsupported for ${unsupported}`,
+        )
       }
       for (const field of PCB_BOARD_FIELDS_BY_KICAD_RULE[key as BoardRule]) {
         boardRules[field] = Math.max(
@@ -124,14 +147,23 @@ export class CollectProjectDesignRulesStage extends ConverterStage {
         )
         if (board) {
           this.ctx.designRuleSources?.push({
-            file, rule, valueMm: value, targetId: board.pcb_board_id, field,
+            file,
+            rule,
+            valueMm: value,
+            targetId: board.pcb_board_id,
+            field,
           })
         }
       }
     }
     if (Object.keys(boardRules).length) {
-      if (board) this.ctx.db.pcb_board.update(board.pcb_board_id, boardRules)
-      else this.ctx.warnings?.push("Cannot apply board minima: no pcb_board outline")
+      if (board) {
+        this.ctx.db.pcb_board.update(board.pcb_board_id, boardRules)
+      } else {
+        this.ctx.warnings?.push(
+          "Cannot apply board minima: no pcb_board outline",
+        )
+      }
     }
     return boardRules
   }
@@ -151,21 +183,28 @@ export class CollectProjectDesignRulesStage extends ConverterStage {
     const modern = legacy.length ? undefined : project
     const netSettings: KicadNetSettings = modern ?? { classes: legacy }
     const file = modern
-      ? this.ctx.kicadProjectPath ?? ".kicad_pro"
-      : this.ctx.kicadPcbPath ?? ".kicad_pcb"
+      ? (this.ctx.kicadProjectPath ?? ".kicad_pro")
+      : (this.ctx.kicadPcbPath ?? ".kicad_pcb")
     const classes = netSettings.classes ?? []
-    const sources = new Map<KicadNetClass, Partial<Record<NetRule, ClassSource>>>()
+    const sources = new Map<
+      KicadNetClass,
+      Partial<Record<NetRule, ClassSource>>
+    >()
     const seen = new Set<string>()
     const members = new Set<string>()
     for (const [index, netClass] of classes.entries()) {
       if (!netClass.name || seen.has(netClass.name)) {
-        throw new Error(`${file}: missing or duplicate net class name "${netClass.name}"`)
+        throw new Error(
+          `${file}: missing or duplicate net class name "${netClass.name}"`,
+        )
       }
       seen.add(netClass.name)
       if ((netSettings.meta?.version ?? 0) < 3 && netClass.name !== "Default") {
         for (const name of netClass.nets ?? []) {
           if (members.has(name)) {
-            throw new Error(`${file}: "${name}" belongs to multiple legacy net classes`)
+            throw new Error(
+              `${file}: "${name}" belongs to multiple legacy net classes`,
+            )
           }
           members.add(name)
         }
@@ -181,7 +220,9 @@ export class CollectProjectDesignRulesStage extends ConverterStage {
       sources.set(netClass, rules)
       for (const key of ["track_width", "clearance"] as const) {
         const value = netClass[key]
-        if (value === undefined || (key === "clearance" && value === 0)) continue
+        if (value === undefined || (key === "clearance" && value === 0)) {
+          continue
+        }
         const rule = modern
           ? `net_settings.classes[${index}].${key}`
           : `net_class.${key === "track_width" ? "trace_width" : key}`
@@ -204,7 +245,11 @@ export class CollectProjectDesignRulesStage extends ConverterStage {
     }
 
     for (const { pattern, netclass } of netSettings.netclass_patterns ?? []) {
-      if (netclass === undefined || !seen.has(netclass) || pattern === undefined) {
+      if (
+        netclass === undefined ||
+        !seen.has(netclass) ||
+        pattern === undefined
+      ) {
         this.ctx.warnings?.push(
           `${file}: unresolved net class pattern "${pattern}" → "${netclass}"`,
         )
@@ -219,7 +264,9 @@ export class CollectProjectDesignRulesStage extends ConverterStage {
     )) {
       for (const name of [assignment].flat()) {
         if (!seen.has(name)) {
-          this.ctx.warnings?.push(`${file}: "${net}" references undefined net class "${name}"`)
+          this.ctx.warnings?.push(
+            `${file}: "${net}" references undefined net class "${name}"`,
+          )
         }
       }
     }
@@ -230,7 +277,9 @@ export class CollectProjectDesignRulesStage extends ConverterStage {
       const pcbFile = this.ctx.kicadPcbPath ?? ".kicad_pcb"
       const defaultClass = classes.find((c) => c.name === "Default")
       if (!Number.isFinite(setupClearance) || setupClearance < 0) {
-        this.ctx.warnings?.push(`${pcbFile}: invalid setup.trace_clearance (${setupClearance})`)
+        this.ctx.warnings?.push(
+          `${pcbFile}: invalid setup.trace_clearance (${setupClearance})`,
+        )
       } else if (setupClearance > (defaultClass?.clearance ?? 0)) {
         const setupClass = {
           ...defaultClass,
@@ -240,8 +289,10 @@ export class CollectProjectDesignRulesStage extends ConverterStage {
         sources.set(setupClass, {
           ...(defaultClass && sources.get(defaultClass)),
           clearance: {
-            file: pcbFile, rule: "setup.trace_clearance",
-            valueMm: setupClearance, netClass: "Default",
+            file: pcbFile,
+            rule: "setup.trace_clearance",
+            valueMm: setupClearance,
+            netClass: "Default",
           },
         })
         if (defaultClass) sources.delete(defaultClass)
@@ -280,7 +331,9 @@ export class CollectProjectDesignRulesStage extends ConverterStage {
         default_nominal_trace_width: nominal.valueMm,
       })
       this.ctx.designRuleSources?.push({
-        ...nominal, targetId: board.pcb_board_id, field: "default_nominal_trace_width",
+        ...nominal,
+        targetId: board.pcb_board_id,
+        field: "default_nominal_trace_width",
       })
     }
     if (!this.ctx.netNumToSourceNetId) return
@@ -301,7 +354,10 @@ export class CollectProjectDesignRulesStage extends ConverterStage {
       if (width) {
         updates.trace_width = width.valueMm
         this.ctx.designRuleSources?.push({
-          ...width, kicadNetName, targetId: sourceNetId, field: "trace_width",
+          ...width,
+          kicadNetName,
+          targetId: sourceNetId,
+          field: "trace_width",
         })
       }
       if (clearance) {
@@ -311,7 +367,10 @@ export class CollectProjectDesignRulesStage extends ConverterStage {
           this.ctx.db.source_net.get(sourceNetId)?.min_trace_clearance ?? 0,
         )
         this.ctx.designRuleSources?.push({
-          ...clearance, kicadNetName, targetId: sourceNetId, field: "min_trace_clearance",
+          ...clearance,
+          kicadNetName,
+          targetId: sourceNetId,
+          field: "min_trace_clearance",
         })
       }
       if (width || clearance) {

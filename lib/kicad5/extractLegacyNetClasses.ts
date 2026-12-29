@@ -1,14 +1,26 @@
 import type { KicadNetClass } from "../types"
 
 const LEGACY_METADATA = new Set([
-  "kicad_pcb.host", "kicad_pcb.page", "general.drawings", "general.tracks",
-  "general.zones", "general.modules", "general.nets", "general.links",
-  "general.no_connects", "general.area", "setup.user_trace_width",
-  "setup.user_via", "setup.user_diff_pair",
+  "kicad_pcb.host",
+  "kicad_pcb.page",
+  "general.drawings",
+  "general.tracks",
+  "general.zones",
+  "general.modules",
+  "general.nets",
+  "general.links",
+  "general.no_connects",
+  "general.area",
+  "setup.user_trace_width",
+  "setup.user_via",
+  "setup.user_diff_pair",
 ])
 
 const SETUP_RULES = new Set([
-  "trace_min", "via_min_size", "via_min_drill", "trace_clearance",
+  "trace_min",
+  "via_min_size",
+  "via_min_drill",
+  "trace_clearance",
 ])
 
 /**
@@ -23,7 +35,11 @@ export function extractLegacyNetClasses(
   warnings: string[],
 ): { board: string; classes: KicadNetClass[] } {
   const classes: KicadNetClass[] = []
-  if (!/\(\s*(?:net_class|host|trace_min|via_min_size|via_min_drill|trace_clearance)\s/.test(board)) {
+  if (
+    !/\(\s*(?:net_class|host|trace_min|via_min_size|via_min_drill|trace_clearance)\s/.test(
+      board,
+    )
+  ) {
     return { board, classes }
   }
 
@@ -45,7 +61,9 @@ export function extractLegacyNetClasses(
       const parent = forms.at(-1)?.key
       if (forms.length === 2 && parent === "setup" && SETUP_RULES.has(key)) {
         // The board parser would otherwise keep just the last value.
-        if (setupKeys.has(key)) throw new Error(`${path}: duplicate setup.${key}`)
+        if (setupKeys.has(key)) {
+          throw new Error(`${path}: duplicate setup.${key}`)
+        }
         setupKeys.add(key)
       }
       if (forms.length === 1 && classTokens) {
@@ -100,7 +118,9 @@ function parseClass(
     } else if (key === "trace_width" || key === "clearance") {
       const field = key === "trace_width" ? "track_width" : key
       if (netClass[field] !== undefined || !/^\d*\.?\d+$/.test(value)) {
-        throw new Error(`${path}: duplicate or invalid net_class ${name}.${key}`)
+        throw new Error(
+          `${path}: duplicate or invalid net_class ${name}.${key}`,
+        )
       }
       netClass[field] = Number(value)
     } else {
