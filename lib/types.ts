@@ -66,6 +66,8 @@ export interface ConverterContext {
   kicadSch?: KicadSch
   kicadSymbolLib?: KicadSym
   standaloneFootprintConversion?: boolean
+  /** Literal segments separated by the footprint instance's reference name. */
+  referenceTextBindings?: Record<string, string[]>
 
   // Transformation matrices (KiCad → Circuit JSON)
   k2cMatSch?: Matrix
