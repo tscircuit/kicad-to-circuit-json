@@ -16,7 +16,8 @@ function convertFootprint(content = footprint) {
     .filter(
       (element) =>
         element.type === "pcb_silkscreen_text" ||
-        element.type === "pcb_fabrication_note_text",
+        element.type === "pcb_fabrication_note_text" ||
+        element.type === "pcb_copper_text",
     )
   return { bindings, texts }
 }
@@ -92,4 +93,14 @@ test("quoted reference-looking text is parsed as an ordinary literal", () => {
   )
   expect(texts.map((text) => text.text)).toContain(literal)
   expect(bindings.pcb_silkscreen_text_1).toBeUndefined()
+})
+
+test("copper labels bind only the emitted reference text", () => {
+  const { texts, bindings } = convertFootprint(
+    footprint.replaceAll("F.SilkS", "F.Cu").replace("KEEP_LITERAL", "REF**"),
+  )
+  const copper = texts.filter((text) => text.type === "pcb_copper_text")
+  expect(copper.map((text) => text.text)).toEqual(["REF**", "REF**"])
+  expect(bindings[copper[0]!.pcb_copper_text_id]).toEqual(["", ""])
+  expect(bindings[copper[1]!.pcb_copper_text_id]).toBeUndefined()
 })

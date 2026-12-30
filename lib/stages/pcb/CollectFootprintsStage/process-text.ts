@@ -1,10 +1,5 @@
 import type { Footprint } from "kicadts"
-import type {
-  PcbCopperText,
-  PcbFabricationNoteText,
-  PcbRenderLayer,
-  PcbSilkscreenText,
-} from "circuit-json"
+import type { PcbFabricationNoteText, PcbRenderLayer } from "circuit-json"
 import { applyToPoint } from "transformation-matrix"
 import type { ConverterContext, FootprintPlacement } from "../../../types"
 import {
@@ -260,18 +255,6 @@ export function createGraphicText(params: {
     textElement.text || "",
     footprint,
   )
-  // Preserve reference roles while the parsed KiCad field is still available.
-  // Split before substituting other variables so their values remain literal.
-  const referenceTextParts = isReferenceText
-    ? ["", ""]
-    : String(textElement.text || "")
-        .split(/\$\{REFERENCE\}|%R/g)
-        .map((part) => substituteKicadVariables(part, footprint))
-  const recordReferenceBinding = (pcbTextId: string) => {
-    if (ctx.referenceTextBindings && referenceTextParts.length > 1) {
-      ctx.referenceTextBindings[pcbTextId] = referenceTextParts
-    }
-  }
 
   // Access font size from kicadts internal structure (_sxEffects._sxFont._sxSize._height)
   const kicadFontSize =
@@ -286,48 +269,46 @@ export function createGraphicText(params: {
     textElement._sxEffects?._sxJustify || textElement.effects?.justify
   const anchorAlignment = mapKicadJustifyToAnchorAlignment(justify)
 
+  const textData = {
+    pcb_component_id: componentId,
+    font: "tscircuit2024" as const,
+    font_size: fontSize,
+    text: processedText,
+    anchor_position: pos,
+    anchor_alignment: anchorAlignment,
+    layer,
+    ccw_rotation: ccwRotation || undefined,
+  }
+
+  let pcbTextId: string
   if (renderLayer.endsWith("_silkscreen")) {
-    const silkscreenText = ctx.db.pcb_silkscreen_text.insert({
-      pcb_component_id: componentId,
-      font: "tscircuit2024",
-      font_size: fontSize,
-      text: processedText,
-      anchor_position: pos,
-      anchor_alignment: anchorAlignment,
-      layer,
-      ccw_rotation: ccwRotation || undefined,
-    } as PcbSilkscreenText)
-    recordReferenceBinding(silkscreenText.pcb_silkscreen_text_id)
-    return
-  }
-
-  if (renderLayer.endsWith("_fabrication_note")) {
+    pcbTextId =
+      ctx.db.pcb_silkscreen_text.insert(textData).pcb_silkscreen_text_id
+  } else if (renderLayer.endsWith("_fabrication_note")) {
     const fabricationText = ctx.db.pcb_fabrication_note_text.insert({
-      type: "pcb_fabrication_note_text",
-      pcb_component_id: componentId,
-      font: "tscircuit2024",
-      font_size: fontSize,
-      text: processedText,
-      anchor_position: pos,
-      anchor_alignment: anchorAlignment,
-      layer: layer,
-      ccw_rotation: ccwRotation || undefined,
-    } as PcbFabricationNoteText)
-    recordReferenceBinding(fabricationText.pcb_fabrication_note_text_id)
+      ...textData,
+      // Preserve KiCad alignment even though fabrication text types only list five anchors.
+      anchor_alignment:
+        anchorAlignment as PcbFabricationNoteText["anchor_alignment"],
+    })
+    pcbTextId = fabricationText.pcb_fabrication_note_text_id
+  } else if (renderLayer.endsWith("_copper")) {
+    pcbTextId = ctx.db.pcb_copper_text.insert(textData).pcb_copper_text_id
+  } else {
     return
   }
 
-  if (renderLayer.endsWith("_copper")) {
-    const copperText = ctx.db.pcb_copper_text.insert({
-      pcb_component_id: componentId,
-      font: "tscircuit2024",
-      font_size: fontSize,
-      text: processedText,
-      anchor_position: pos,
-      anchor_alignment: anchorAlignment,
-      layer: layer,
-      ccw_rotation: ccwRotation || undefined,
-    } as PcbCopperText)
-    recordReferenceBinding(copperText.pcb_copper_text_id)
+  if (!ctx.referenceTextBindings) return
+
+  // Preserve reference roles while the parsed KiCad field is still available.
+  // Split before substituting other variables so their values remain literal.
+  const referenceTextParts = isReferenceText
+    ? ["", ""]
+    : String(textElement.text || "").split(/\$\{REFERENCE\}|%R/g)
+
+  if (referenceTextParts.length > 1) {
+    ctx.referenceTextBindings[pcbTextId] = referenceTextParts.map((part) =>
+      part ? substituteKicadVariables(part, footprint) : "",
+    )
   }
 }
