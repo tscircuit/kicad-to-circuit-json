@@ -47,8 +47,8 @@ export function substituteKicadVariables(
     ""
 
   // Replace KiCad variables
-  result = result.replace(/\$\{REFERENCE\}/g, reference)
-  result = result.replace(/\$\{VALUE\}/g, value)
+  result = result.replace(/\$\{REFERENCE\}|%R/g, () => reference)
+  result = result.replace(/\$\{VALUE\}/g, () => value)
 
   return result
 }

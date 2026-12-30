@@ -26,7 +26,7 @@ test("standalone footprint reference fields on silkscreen and fabrication layers
   ).toMatchSvgSnapshot(import.meta.path, "reference-fields")
 })
 
-test.failing("legacy and modern variables resolve to the same footprint reference", () => {
+test("legacy and modern variables resolve to the same footprint reference", () => {
   const labels = output.filter((el) => el.type === "pcb_fabrication_note_text")
   expect(labels.map((label) => label.text)).toEqual([
     "U7",
