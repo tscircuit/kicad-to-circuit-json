@@ -2,9 +2,32 @@ import type { LayerRef, PcbRenderLayer } from "circuit-json"
 import type { KicadPcb } from "kicadts"
 
 const INNER_COPPER_LAYER_REGEX = /^In([1-9]\d*)\.Cu$/
+const BOTTOM_LAYER_WORD_REGEX =
+  /(?:^|[^A-Za-z0-9])(Back|Bottom)(?:$|[^A-Za-z0-9])/
+
+const COPPER_WILDCARD_FILTERS: Readonly<
+  Record<string, (layer: LayerRef) => boolean>
+> = {
+  "*.Cu": () => true,
+  "F&B.Cu": (layer) => layer === "top" || layer === "bottom",
+  "In*.Cu": (layer) => layer.startsWith("inner"),
+}
 
 function dedupeLayerRefs(layers: LayerRef[]): LayerRef[] {
   return [...new Set(layers)]
+}
+
+/** Order KiCad copper layers physically from top through inner1..N to bottom so via spans stay contiguous. */
+function getCopperLayerSortOrder(layer: LayerRef): number {
+  if (layer === "top") return 0
+  if (layer === "bottom") return Number.POSITIVE_INFINITY
+  const match = /^inner([1-9]\d*)$/.exec(layer)
+  return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER
+}
+
+/** Match bottom-side prefixes/words without catching outer-pair wildcards such as F&B.Cu. */
+function isBottomLayerName(layerName: string): boolean {
+  return layerName.startsWith("B.") || BOTTOM_LAYER_WORD_REGEX.test(layerName)
 }
 
 export function extractKicadLayerNames(layer: any): string[] {
@@ -97,12 +120,7 @@ export function mapKicadLayerToLayerRef(layer: any): LayerRef {
     if (mappedLayer) return mappedLayer
   }
 
-  const layerLabel = layerNames.join(" ")
-  if (
-    layerLabel.includes("B.") ||
-    layerLabel.includes("Back") ||
-    layerLabel.includes("Bottom")
-  ) {
+  if (layerNames.some(isBottomLayerName)) {
     return "bottom"
   }
 
@@ -121,20 +139,16 @@ export function getPcbCopperLayerRefs(kicadPcb?: KicadPcb): LayerRef[] {
     .filter((layer: LayerRef | undefined): layer is LayerRef => Boolean(layer))
 
   if (copperLayers.length > 0) {
-    return dedupeLayerRefs(copperLayers)
+    return dedupeLayerRefs(copperLayers).sort(
+      (a, b) => getCopperLayerSortOrder(a) - getCopperLayerSortOrder(b),
+    )
   }
 
   return ["top", "bottom"]
 }
 
 export function getPcbCopperLayerCount(kicadPcb?: KicadPcb): number {
-  const definitions = kicadPcb?.layers?.definitions ?? []
-
-  const copperLayerCount = definitions.filter(
-    (definition) => definition.name?.endsWith(".Cu") ?? false,
-  ).length
-
-  return copperLayerCount > 0 ? copperLayerCount : 2
+  return getPcbCopperLayerRefs(kicadPcb).length
 }
 
 export function getLayerRefsFromLayers(
@@ -143,10 +157,13 @@ export function getLayerRefsFromLayers(
 ): LayerRef[] {
   const layerNames = extractKicadLayerNames(layers)
   const mappedLayers: LayerRef[] = []
+  let boardCopperLayers: LayerRef[] | undefined
 
   for (const layerName of layerNames) {
-    if (layerName === "*.Cu") {
-      mappedLayers.push(...getPcbCopperLayerRefs(kicadPcb))
+    const wildcardFilter = COPPER_WILDCARD_FILTERS[layerName]
+    if (wildcardFilter) {
+      boardCopperLayers ??= getPcbCopperLayerRefs(kicadPcb)
+      mappedLayers.push(...boardCopperLayers.filter(wildcardFilter))
       continue
     }
 
