@@ -1,6 +1,7 @@
 import { cju } from "@tscircuit/circuit-json-util"
 import type { AnyCircuitElement } from "circuit-json"
 import { parseKicadPcb, parseKicadSch, parseKicadSym } from "kicadts"
+import { extractLegacyNetClasses } from "./kicad5/extractLegacyNetClasses"
 import { CollectFootprintsStage } from "./stages/pcb/CollectFootprintsStage"
 import { CollectGraphicsStage } from "./stages/pcb/CollectGraphicsStage"
 import { CollectNetsStage } from "./stages/pcb/CollectNetsStage"
@@ -53,10 +54,26 @@ export class KicadToCircuitJsonConverter {
     const projectFile = this._findFileWithExtension(".kicad_pro")
     const schFile = this._findFileWithExtension(".kicad_sch")
     const symbolLibFile = this._findFileWithExtension(".kicad_sym")
+    const warnings: string[] = []
+    const pcb = pcbFile
+      ? extractLegacyNetClasses(this.fsMap[pcbFile]!, pcbFile, warnings)
+      : undefined
+    for (const path of Object.keys(this.fsMap)) {
+      if (path.endsWith(".kicad_dru")) {
+        warnings.push(`${path}: unsupported custom design rules; not applied`)
+      } else if (path.endsWith(".pro")) {
+        warnings.push(
+          `${path}: unsupported legacy project settings; unitless .pro dimensions are ambiguous. Supply the .kicad_pcb setup and net classes instead.`,
+        )
+      }
+    }
 
     this.ctx = {
       db: cju([]),
-      kicadPcb: pcbFile ? parseKicadPcb(this.fsMap[pcbFile]!) : undefined,
+      kicadPcb: pcb ? parseKicadPcb(pcb.board) : undefined,
+      kicadPcbPath: pcbFile ?? undefined,
+      legacyNetClasses: pcb?.classes,
+      kicadProjectPath: projectFile ?? undefined,
       kicadProject: projectFile
         ? JSON.parse(this.fsMap[projectFile]!)
         : undefined,
@@ -64,8 +81,19 @@ export class KicadToCircuitJsonConverter {
       kicadSymbolLib: symbolLibFile
         ? parseKicadSym(this.fsMap[symbolLibFile]!)
         : undefined,
-      warnings: [],
+      warnings,
+      designRuleSources: [],
       stats: {},
+    }
+    if (
+      projectFile &&
+      !pcb &&
+      (this.ctx.kicadProject?.board?.design_settings?.rules ||
+        this.ctx.kicadProject?.net_settings?.classes?.length)
+    ) {
+      warnings.push(
+        `${projectFile}: no .kicad_pcb supplied; PCB rules not applied`,
+      )
     }
 
     // Build the pipeline based on what files are present
