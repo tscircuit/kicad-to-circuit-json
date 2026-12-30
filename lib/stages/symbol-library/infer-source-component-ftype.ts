@@ -51,7 +51,7 @@ export function inferSourceComponentFtype(params: {
   ) {
     return "simple_inductor"
   }
-  if (lowerName.includes("led") || prefix === "LED") {
+  if (isLedName(lowerName) || prefix === "LED") {
     return "simple_led"
   }
   if (
@@ -70,6 +70,21 @@ export function inferSourceComponentFtype(params: {
   }
 
   return "simple_chip"
+}
+
+/**
+ * Matches "led" as a word of the symbol name ("LED", "LED_Small",
+ * "Device:LED_RGB") or the KiCad "LED" library ("LED:WS2812B"). A plain
+ * substring match would also catch "D_Filled", "D_Zener_Filled" and other
+ * names that only contain the letters, and the "Driver_LED" library of chips.
+ */
+function isLedName(lowerName: string): boolean {
+  const separatorIndex = lowerName.lastIndexOf(":")
+  const library =
+    separatorIndex === -1 ? "" : lowerName.slice(0, separatorIndex)
+  const symbolName = lowerName.slice(separatorIndex + 1)
+
+  return library === "led" || /(?:^|_)led(?:_|$)/.test(symbolName)
 }
 
 function isPinHeaderLike(params: {
