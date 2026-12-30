@@ -104,3 +104,33 @@ test("copper labels bind only the emitted reference text", () => {
   expect(bindings[copper[0]!.pcb_copper_text_id]).toEqual(["", ""])
   expect(bindings[copper[1]!.pcb_copper_text_id]).toBeUndefined()
 })
+
+test("legacy %V expands in labels without rebinding the value", () => {
+  const { texts, bindings } = convertFootprint(
+    footprint
+      .replace("(attr smd)", () => '(attr smd) (property "Value" "10k $& %R")')
+      .replace("KEEP_LITERAL", "VAL:%V")
+      .replace("Ref: %R / ${REFERENCE}", "%R = %V / ${VALUE}"),
+  )
+  const labels = texts.map((text) => text.text)
+  expect(labels).toContain("VAL:10k $& %R")
+  expect(labels).toContain("REF** = 10k $& %R / 10k $& %R")
+  expect(bindings.pcb_silkscreen_text_1).toBeUndefined()
+  expect(bindings.pcb_fabrication_note_text_2).toEqual([
+    "",
+    " = 10k $& %R / 10k $& %R",
+  ])
+})
+
+test("percent units stay literal in both rendered text and reference bindings", () => {
+  const { texts, bindings } = convertFootprint(
+    footprint
+      .replace("KEEP_LITERAL", "±1%RH / %VOL")
+      .replace("Ref: %R / ${REFERENCE}", "%R: 50%RH"),
+  )
+  const labels = texts.map((text) => text.text)
+  expect(labels).toContain("±1%RH / %VOL")
+  expect(labels).toContain("REF**: 50%RH")
+  expect(bindings.pcb_silkscreen_text_1).toBeUndefined()
+  expect(bindings.pcb_fabrication_note_text_2).toEqual(["", ": 50%RH"])
+})

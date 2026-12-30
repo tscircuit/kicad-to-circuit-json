@@ -28,15 +28,10 @@ export function getPropertyValue(
 }
 
 /**
- * Substitutes KiCad variables (e.g., ${REFERENCE}, ${VALUE}) in text with actual values
+ * Split before substituting values so a literal %R in a value never becomes
+ * a reference binding. Leave percent units such as %RH intact.
  */
-export function substituteKicadVariables(
-  text: string,
-  footprint: Footprint,
-): string {
-  let result = text
-
-  // Get reference and value from properties
+export function resolveKicadText(text: string, footprint: Footprint) {
   const reference =
     getPropertyValue(footprint, "Reference") ||
     getTextValue(footprint, "reference") ||
@@ -46,11 +41,18 @@ export function substituteKicadVariables(
     getTextValue(footprint, "value") ||
     ""
 
-  // Replace KiCad variables
-  result = result.replace(/\$\{REFERENCE\}|%R/g, () => reference)
-  result = result.replace(/\$\{VALUE\}/g, () => value)
+  const referenceTextParts = text
+    .split(/\$\{REFERENCE\}|%R(?![A-Za-z0-9_])/g)
+    .map((part) => part.replace(/\$\{VALUE\}|%V(?![A-Za-z0-9_])/g, () => value))
 
-  return result
+  return { text: referenceTextParts.join(reference), referenceTextParts }
+}
+
+export function substituteKicadVariables(
+  text: string,
+  footprint: Footprint,
+): string {
+  return resolveKicadText(text, footprint).text
 }
 
 /**

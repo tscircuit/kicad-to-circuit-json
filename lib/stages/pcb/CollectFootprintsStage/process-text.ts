@@ -8,6 +8,7 @@ import {
 } from "../layer-mapping"
 import { mapTextLayer } from "./layer-utils"
 import {
+  resolveKicadText,
   substituteKicadVariables,
   mapKicadJustifyToAnchorAlignment,
 } from "./text-utils"
@@ -251,7 +252,7 @@ export function createGraphicText(params: {
   const layer = mapTextLayer(textElement.layer)
 
   // Substitute KiCad variables in text
-  const processedText = substituteKicadVariables(
+  const { text: processedText, referenceTextParts } = resolveKicadText(
     textElement.text || "",
     footprint,
   )
@@ -301,14 +302,9 @@ export function createGraphicText(params: {
   if (!ctx.referenceTextBindings) return
 
   // Preserve reference roles while the parsed KiCad field is still available.
-  // Split before substituting other variables so their values remain literal.
-  const referenceTextParts = isReferenceText
-    ? ["", ""]
-    : String(textElement.text || "").split(/\$\{REFERENCE\}|%R/g)
-
-  if (referenceTextParts.length > 1) {
-    ctx.referenceTextBindings[pcbTextId] = referenceTextParts.map((part) =>
-      part ? substituteKicadVariables(part, footprint) : "",
-    )
+  if (isReferenceText) {
+    ctx.referenceTextBindings[pcbTextId] = ["", ""]
+  } else if (referenceTextParts.length > 1) {
+    ctx.referenceTextBindings[pcbTextId] = referenceTextParts
   }
 }
