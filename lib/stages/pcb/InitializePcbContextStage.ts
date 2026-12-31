@@ -11,7 +11,9 @@ import {
   getCircleCenterEnd,
   getCurvePoints,
   getGraphicLayerNames,
+  getGraphicPolys,
   getLineStartEnd,
+  getPolygonEdgeSegments,
 } from "./arc-utils"
 
 /**
@@ -135,6 +137,28 @@ export class InitializePcbContextStage extends ConverterStage {
       const { start, end } = this.getRectStartEnd(rect)
       xs.push(start.x, end.x)
       ys.push(start.y, end.y)
+    }
+
+    for (const poly of getGraphicPolys(this.ctx.kicadPcb)) {
+      const layerStr = getGraphicLayerNames(poly).join(" ")
+      if (!layerStr.includes("Edge.Cuts")) continue
+
+      for (const segment of getPolygonEdgeSegments(poly)) {
+        const points =
+          segment.type === "arc"
+            ? approximateArcPoints({
+                start: segment.start,
+                mid: segment.mid,
+                end: segment.end,
+                segmentLength: 0.25,
+                minSegments: 16,
+              })
+            : [segment.start, segment.end]
+        for (const point of points) {
+          xs.push(point.x)
+          ys.push(point.y)
+        }
+      }
     }
 
     if (xs.length === 0 || ys.length === 0) {

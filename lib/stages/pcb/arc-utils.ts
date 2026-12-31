@@ -3,9 +3,11 @@ import type {
   GrCircle,
   GrCurve,
   GrLine,
+  GrPoly,
   KicadPcb,
   Layer,
   PcbArc,
+  PtsArc,
   Xy,
 } from "kicadts"
 
@@ -86,6 +88,53 @@ export function getGraphicCircles(kicadPcb: KicadPcb): GrCircle[] {
 
 export function getGraphicCurves(kicadPcb: KicadPcb): GrCurve[] {
   return normalizeToArray(kicadPcb.graphicCurves)
+}
+
+export function getGraphicPolys(kicadPcb: KicadPcb): GrPoly[] {
+  return normalizeToArray(kicadPcb.graphicPolys)
+}
+
+export type PolygonEdgeSegment =
+  | { type: "line"; start: PcbPoint; end: PcbPoint }
+  | { type: "arc"; start: PcbPoint; mid: PcbPoint; end: PcbPoint }
+
+/**
+ * Returns the closed edge of a gr_poly as line and arc segments, in the order
+ * KiCad lists its points, including the edge from the last point back to the
+ * first one.
+ */
+export function getPolygonEdgeSegments(poly: GrPoly): PolygonEdgeSegment[] {
+  const segments: PolygonEdgeSegment[] = []
+  const pts = poly.points?.points ?? []
+  let firstPoint: PcbPoint | undefined
+  let lastPoint: PcbPoint | undefined
+
+  const addLine = (start: PcbPoint | undefined, end: PcbPoint) => {
+    if (start && (start.x !== end.x || start.y !== end.y)) {
+      segments.push({ type: "line", start, end })
+    }
+  }
+
+  for (const pt of pts) {
+    if (pt.token === "xy") {
+      const point = getPcbPoint(pt as Xy)
+      addLine(lastPoint, point)
+      firstPoint = firstPoint ?? point
+      lastPoint = point
+    } else if (pt.token === "arc") {
+      const arc = pt as PtsArc
+      const start = getPcbPoint(arc.start)
+      const end = getPcbPoint(arc.end)
+      addLine(lastPoint, start)
+      segments.push({ type: "arc", start, mid: getPcbPoint(arc.mid), end })
+      firstPoint = firstPoint ?? start
+      lastPoint = end
+    }
+  }
+
+  if (firstPoint && lastPoint) addLine(lastPoint, firstPoint)
+
+  return segments
 }
 
 export function getTopLevelCopperArcs(kicadPcb: KicadPcb): PcbArc[] {

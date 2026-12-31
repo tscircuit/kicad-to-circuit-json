@@ -17,8 +17,10 @@ import {
   getGraphicCircles,
   getGraphicCurves,
   getGraphicLayerNames,
+  getGraphicPolys,
   getLineStartEnd,
   getPcbPoint,
+  getPolygonEdgeSegments,
 } from "./arc-utils"
 import { rotatePoint } from "./CollectFootprintsStage/process-graphics"
 import { mapKicadJustifyToAnchorAlignment } from "./CollectFootprintsStage/text-utils"
@@ -77,7 +79,8 @@ function convertKiCadAngleToCircuitJsonCcwRotation(
 
 /**
  * CollectGraphicsStage processes KiCad graphics elements:
- * - gr_line on Edge.Cuts → pcb_board.outline
+ * - gr_line, gr_arc, gr_circle, gr_curve, gr_rect and gr_poly on Edge.Cuts
+ *   → pcb_board.outline (and pcb_cutout for inner contours)
  * - gr_text on silk/fab layers → matching silkscreen/fabrication output
  * - gr_line/gr_arc on silk/fab/courtyard layers → matching PCB output
  * - gr_rect on copper layers (filled) → pcb_smtpad
@@ -179,6 +182,13 @@ export class CollectGraphicsStage extends ConverterStage {
       if (!layerStr.includes("Edge.Cuts")) continue
 
       edgeCutPrimitives.push(...this.getRectEdgeCutPrimitives(rect))
+    }
+
+    for (const poly of getGraphicPolys(this.ctx.kicadPcb)) {
+      const layerStr = getGraphicLayerNames(poly).join(" ")
+      if (!layerStr.includes("Edge.Cuts")) continue
+
+      edgeCutPrimitives.push(...getPolygonEdgeSegments(poly))
     }
 
     edgeCutPrimitives.push(...this.getFootprintEdgeCutPrimitives())
