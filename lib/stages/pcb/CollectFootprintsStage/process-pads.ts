@@ -4,6 +4,7 @@ import type {
   PcbHoleCircularWithRectPad,
   PcbHolePillWithRectPad,
   PcbHoleRotatedPillWithRectPad,
+  PcbHoleWithPolygonPad,
   PcbPlatedHoleCircle,
   PcbPlatedHoleOval,
   PcbSmtPad,
@@ -43,7 +44,7 @@ import { getSupportedPadType } from "./get-supported-pad-type"
 import { determineLayerFromLayers } from "./layer-utils"
 import { orderOverlappingFootprintPads } from "./order-overlapping-footprint-pads"
 import { getNextPcbPlatedHoleId, getNextPcbSmtPadId } from "./pad-element-ids"
-import { normalizeRotationDegrees } from "./pad-rotation"
+import { getRightAngleTurns, normalizeRotationDegrees } from "./pad-rotation"
 import { rotatePoint } from "./process-graphics"
 import { createPcbPort, type PadPortInfo } from "./process-ports"
 import { processSolderPaste } from "./process-solder-paste"
@@ -670,8 +671,67 @@ export function createPlatedHole(params: {
   const outerWidth = size.x
   const outerHeight = size.y
 
+  if (
+    padShape === "roundrect" &&
+    pad.chamferRatio &&
+    pad.chamferCorners?.length
+  ) {
+    const padOutline = getChamferedPadPoints({
+      width: outerWidth,
+      height: outerHeight,
+      chamferRatio: pad.chamferRatio,
+      chamferCorners: pad.chamferCorners,
+      roundrectRatio: pad.roundrectRatio ?? 0,
+    }).map((point) => {
+      const rotated = rotatePoint({
+        point,
+        ccwRotationDegrees: customPrimitiveKicadRotationDegrees,
+      })
+      const globalPoint = applyToPoint(ctx.k2cMatPcb!, {
+        x: padKicadPos.x + rotated.x,
+        y: padKicadPos.y + rotated.y,
+      })
+      return {
+        x: globalPoint.x - pos.x,
+        y: globalPoint.y - pos.y,
+      }
+    })
+    const normalizedRotation = normalizeRotationDegrees(pad.at?.angle)
+    const rightAngleTurns = getRightAngleTurns(normalizedRotation)
+    const platedHole: PcbHoleWithPolygonPad = {
+      type: "pcb_plated_hole",
+      shape: "hole_with_polygon_pad",
+      pcb_component_id: componentId,
+      pcb_port_id: pcbPortId,
+      pcb_plated_hole_id: getNextPcbPlatedHoleId(ctx),
+      x: pos.x,
+      y: pos.y,
+      port_hints: [pad.number?.toString()],
+      hole_shape: drillIsOval ? "pill" : "circle",
+      hole_offset_x: 0,
+      hole_offset_y: 0,
+      pad_outline: padOutline,
+      layers,
+    }
+    if (drillIsOval) {
+      const rotationSwapsDimensions =
+        rightAngleTurns !== null && Math.abs(rightAngleTurns) % 2 === 1
+      platedHole.hole_width = rotationSwapsDimensions ? drillX : drillY
+      platedHole.hole_height = rotationSwapsDimensions ? drillY : drillX
+      if (rightAngleTurns === null && normalizedRotation !== 0) {
+        platedHole.hole_shape = "rotated_pill"
+        platedHole.ccw_rotation = normalizedRotation
+      }
+    } else {
+      platedHole.hole_diameter = holeDiameter
+    }
+    ctx.db.pcb_plated_hole.insert(platedHole)
+    if (ctx.stats) ctx.stats.pads = (ctx.stats.pads || 0) + 1
+    return
+  }
+
   // Build plated hole object based on shape
-  if (padShape === "circle") {
+  if (padShape === "circle" && !drillIsOval) {
     // Circular pad with circular hole
     const platedHole: PcbPlatedHoleCircle = {
       type: "pcb_plated_hole",
@@ -686,8 +746,9 @@ export function createPlatedHole(params: {
       layers,
     } as PcbPlatedHoleCircle
     ctx.db.pcb_plated_hole.insert(platedHole)
-  } else if (padShape === "oval") {
-    // Oval/pill-shaped pad with pill hole
+  } else if (padShape === "oval" || (padShape === "circle" && drillIsOval)) {
+    // Oval/pill-shaped pad (or circular pad when outer_width === outer_height) with pill hole
+    const outerDiameter = Math.max(outerWidth, outerHeight)
     const platedHole: PcbPlatedHoleOval = {
       type: "pcb_plated_hole",
       shape: "pill",
@@ -698,18 +759,36 @@ export function createPlatedHole(params: {
       port_hints: [pad.number?.toString()],
       hole_width: drillY,
       hole_height: drillX,
-      outer_width: outerWidth,
-      outer_height: outerHeight,
-      ccw_rotation: pad.at?.angle || 0,
+      outer_width: padShape === "circle" ? outerDiameter : outerWidth,
+      outer_height: padShape === "circle" ? outerDiameter : outerHeight,
+      ccw_rotation:
+        padShape === "circle"
+          ? normalizeRotationDegrees(pad.at?.angle)
+          : pad.at?.angle || 0,
       layers,
     } as PcbPlatedHoleOval
     ctx.db.pcb_plated_hole.insert(platedHole)
   } else if (
     padShape === "rect" ||
     padShape === "square" ||
-    padShape === "roundrect"
+    padShape === "roundrect" ||
+    padShape === "trapezoid"
   ) {
-    // Rectangular pad with pill hole
+    let rectPadWidth = outerWidth
+    let rectPadHeight = outerHeight
+    if (padShape === "trapezoid") {
+      const deltaX = pad.rectDelta?.x ?? 0
+      const deltaY = pad.rectDelta?.y ?? 0
+      if (deltaX !== 0 || deltaY !== 0) {
+        rectPadWidth = outerWidth + Math.abs(deltaY)
+        rectPadHeight = outerHeight + Math.abs(deltaX)
+        ctx.warnings ??= []
+        ctx.warnings.push(
+          `Trapezoid pad ${pad.number} on ${componentId} has nonzero rect_delta; using its conservative rotated rectangle envelope`,
+        )
+      }
+    }
+    // Rectangular pad with pill or circular hole
     const normalizedCcwRotationDegrees = normalizeRotationDegrees(pad.at?.angle)
     if (drillIsOval) {
       if (normalizedCcwRotationDegrees === 0) {
@@ -725,8 +804,8 @@ export function createPlatedHole(params: {
           pad_shape: "rect",
           hole_width: drillY,
           hole_height: drillX,
-          rect_pad_width: outerWidth,
-          rect_pad_height: outerHeight,
+          rect_pad_width: rectPadWidth,
+          rect_pad_height: rectPadHeight,
           hole_offset_x: 0,
           hole_offset_y: 0,
           layers,
@@ -734,7 +813,7 @@ export function createPlatedHole(params: {
         if (padShape === "roundrect") {
           const roundrectRatio = pad.roundrectRatio
           if (roundrectRatio !== undefined) {
-            const minDimension = Math.min(outerWidth, outerHeight)
+            const minDimension = Math.min(rectPadWidth, rectPadHeight)
             platedHole.rect_border_radius = minDimension * roundrectRatio
           }
         }
@@ -754,8 +833,8 @@ export function createPlatedHole(params: {
           hole_height: drillX,
           hole_ccw_rotation: normalizedCcwRotationDegrees,
           rect_ccw_rotation: normalizedCcwRotationDegrees,
-          rect_pad_width: outerWidth,
-          rect_pad_height: outerHeight,
+          rect_pad_width: rectPadWidth,
+          rect_pad_height: rectPadHeight,
           hole_offset_x: 0,
           hole_offset_y: 0,
           layers,
@@ -763,7 +842,7 @@ export function createPlatedHole(params: {
         if (padShape === "roundrect") {
           const roundrectRatio = pad.roundrectRatio
           if (roundrectRatio !== undefined) {
-            const minDimension = Math.min(outerWidth, outerHeight)
+            const minDimension = Math.min(rectPadWidth, rectPadHeight)
             platedHole.rect_border_radius = minDimension * roundrectRatio
           }
         }
@@ -782,9 +861,12 @@ export function createPlatedHole(params: {
         hole_shape: "circle",
         pad_shape: "rect",
         hole_diameter: holeDiameter,
-        rect_ccw_rotation: pad.at?.angle || 0,
-        rect_pad_width: outerWidth,
-        rect_pad_height: outerHeight,
+        rect_ccw_rotation:
+          padShape === "trapezoid"
+            ? normalizedCcwRotationDegrees
+            : pad.at?.angle || 0,
+        rect_pad_width: rectPadWidth,
+        rect_pad_height: rectPadHeight,
         hole_offset_x: 0,
         hole_offset_y: 0,
         layers,
@@ -792,7 +874,7 @@ export function createPlatedHole(params: {
       if (padShape === "roundrect") {
         const roundrectRatio = pad.roundrectRatio
         if (roundrectRatio !== undefined) {
-          const minDimension = Math.min(outerWidth, outerHeight)
+          const minDimension = Math.min(rectPadWidth, rectPadHeight)
           platedHole.rect_border_radius = minDimension * roundrectRatio
         }
       }
