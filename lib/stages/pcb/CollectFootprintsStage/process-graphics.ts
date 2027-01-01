@@ -14,14 +14,14 @@ import type {
   FootprintPlacement,
   Point,
 } from "../../../types"
+import { approximateArcPoints } from "../arc-utils"
 import {
   getLayerRefsFromLayers,
   isPcbAnnotationRenderLayer,
   mapKicadLayerToPcbRenderLayer,
 } from "../layer-mapping"
-import { approximateArcPoints } from "../arc-utils"
-import { mapTextLayer } from "./layer-utils"
 import { assembleCourtyardContours } from "./assemble-courtyard-contours"
+import { mapTextLayer } from "./layer-utils"
 
 type CourtyardRoute = { layer: "top" | "bottom"; route: Point[] }
 
@@ -146,7 +146,8 @@ export function processFootprintGraphics(params: {
       circle.fill === true &&
       mapKicadLayerToPcbRenderLayer(circle.layer)?.endsWith("_fabrication_note")
     ) {
-      ;(ctx.warnings ??= []).push(
+      ctx.warnings ??= []
+      ctx.warnings.push(
         `Footprint ${params.footprintReference}: filled fabrication circle ${circle.uuid ?? "without UUID"} on ${circle.layer?.names.join(", ")} was imported as an unfilled outline; solid fill is not preserved by this conversion.`,
       )
     }
@@ -199,7 +200,8 @@ export function processFootprintGraphics(params: {
       })
     }
     if (invalidCount > 0) {
-      ;(ctx.warnings ??= []).push(
+      ctx.warnings ??= []
+      ctx.warnings.push(
         `Footprint ${params.footprintReference}: omitted ${invalidCount} invalid ${layer} courtyard contour(s); paths must form closed, simple, non-zero-area rings.`,
       )
     }
@@ -339,7 +341,8 @@ export function createFootprintRect(params: {
   }
 
   if (renderLayer.endsWith("_fabrication_note") && rect.fill === true) {
-    ;(ctx.warnings ??= []).push(
+    ctx.warnings ??= []
+    ctx.warnings.push(
       `Component ${componentId}: fabrication rectangle at ${componentCcwRotationDegrees}° is imported as an outline because rotated fills are not supported.`,
     )
   }
@@ -467,6 +470,16 @@ function calculateArcCenter(params: {
   end: Point
 }): { center: { x: number; y: number }; radius: number } | null {
   const { start, mid, end } = params
+  if (Math.hypot(end.x - start.x, end.y - start.y) <= 1e-6) {
+    const diameter = Math.hypot(mid.x - start.x, mid.y - start.y)
+    if (diameter <= 1e-6) return null
+
+    return {
+      center: { x: (start.x + mid.x) / 2, y: (start.y + mid.y) / 2 },
+      radius: diameter / 2,
+    }
+  }
+
   const ax = start.x - mid.x
   const ay = start.y - mid.y
   const bx = mid.x - end.x
@@ -572,36 +585,45 @@ export function createFootprintArc(params: {
     startKicadPos.y - center.y,
     startKicadPos.x - center.x,
   )
-  const midAngle = Math.atan2(
-    midKicadPos.y - center.y,
-    midKicadPos.x - center.x,
-  )
-  const endAngle = Math.atan2(
-    endKicadPos.y - center.y,
-    endKicadPos.x - center.x,
-  )
+  const isFullCircle =
+    Math.hypot(
+      endKicadPos.x - startKicadPos.x,
+      endKicadPos.y - startKicadPos.y,
+    ) <= 1e-6
 
-  // Determine arc direction (clockwise or counter-clockwise)
-  // by checking if mid angle is between start and end angles
-  let sweepAngle = endAngle - startAngle
-  let midSweep = midAngle - startAngle
+  let sweepAngle = 2 * Math.PI
+  if (!isFullCircle) {
+    const midAngle = Math.atan2(
+      midKicadPos.y - center.y,
+      midKicadPos.x - center.x,
+    )
+    const endAngle = Math.atan2(
+      endKicadPos.y - center.y,
+      endKicadPos.x - center.x,
+    )
 
-  // Normalize angles to [-π, π]
-  while (sweepAngle > Math.PI) sweepAngle -= 2 * Math.PI
-  while (sweepAngle < -Math.PI) sweepAngle += 2 * Math.PI
-  while (midSweep > Math.PI) midSweep -= 2 * Math.PI
-  while (midSweep < -Math.PI) midSweep += 2 * Math.PI
+    // Determine arc direction (clockwise or counter-clockwise)
+    // by checking if mid angle is between start and end angles
+    sweepAngle = endAngle - startAngle
+    let midSweep = midAngle - startAngle
 
-  // Check if we need to go the long way around
-  const isCCW = sweepAngle > 0
-  const midIsBetween =
-    (isCCW && midSweep > 0 && midSweep < sweepAngle) ||
-    (!isCCW && midSweep < 0 && midSweep > sweepAngle)
+    // Normalize angles to [-π, π]
+    while (sweepAngle > Math.PI) sweepAngle -= 2 * Math.PI
+    while (sweepAngle < -Math.PI) sweepAngle += 2 * Math.PI
+    while (midSweep > Math.PI) midSweep -= 2 * Math.PI
+    while (midSweep < -Math.PI) midSweep += 2 * Math.PI
 
-  if (!midIsBetween) {
-    // Take the long way around
-    sweepAngle =
-      sweepAngle > 0 ? sweepAngle - 2 * Math.PI : sweepAngle + 2 * Math.PI
+    // Check if we need to go the long way around
+    const isCCW = sweepAngle > 0
+    const midIsBetween =
+      (isCCW && midSweep > 0 && midSweep < sweepAngle) ||
+      (!isCCW && midSweep < 0 && midSweep > sweepAngle)
+
+    if (!midIsBetween) {
+      // Take the long way around
+      sweepAngle =
+        sweepAngle > 0 ? sweepAngle - 2 * Math.PI : sweepAngle + 2 * Math.PI
+    }
   }
 
   // Calculate arc length
@@ -609,7 +631,10 @@ export function createFootprintArc(params: {
 
   // Create segments at 0.1mm resolution (Circuit JSON is in mm)
   const segmentLength = 0.1
-  const numSegments = Math.max(2, Math.ceil(arcLength / segmentLength))
+  const numSegments = Math.max(
+    isFullCircle ? 16 : 2,
+    Math.ceil(arcLength / segmentLength),
+  )
 
   const arcRoute: Array<{ x: number; y: number }> = []
 
