@@ -1,6 +1,7 @@
 import type { PcbComponentMetadata } from "circuit-json"
 import type { Footprint } from "kicadts"
 import { applyToPoint } from "transformation-matrix"
+import { normalizeLegacyFootprintArcsInPlace } from "../../../kicad5/upgradeLegacyKicadPcbArcs"
 import type { ConverterContext, FootprintPlacement } from "../../../types"
 import {
   findFootprintPropertyValue,
@@ -147,6 +148,7 @@ export function processFootprint(ctx: ConverterContext, footprint: Footprint) {
   })
 
   // Process footprint graphics (fp_line, fp_circle, fp_arc) as silkscreen
+  normalizeLegacyFootprintArcsInPlace(footprint)
   processFootprintGraphics({
     ctx,
     footprint,

@@ -1,6 +1,7 @@
 import { cju } from "@tscircuit/circuit-json-util"
 import type { AnyCircuitElement } from "circuit-json"
 import { parseKicadPcb, parseKicadSch, parseKicadSym } from "kicadts"
+import { upgradeLegacyKicadPcbArcs } from "./kicad5/upgradeLegacyKicadPcbArcs"
 import { CollectFootprintsStage } from "./stages/pcb/CollectFootprintsStage"
 import { CollectGraphicsStage } from "./stages/pcb/CollectGraphicsStage"
 import { CollectNetsStage } from "./stages/pcb/CollectNetsStage"
@@ -56,7 +57,9 @@ export class KicadToCircuitJsonConverter {
 
     this.ctx = {
       db: cju([]),
-      kicadPcb: pcbFile ? parseKicadPcb(this.fsMap[pcbFile]!) : undefined,
+      kicadPcb: pcbFile
+        ? parseKicadPcb(upgradeLegacyKicadPcbArcs(this.fsMap[pcbFile]!))
+        : undefined,
       kicadProject: projectFile
         ? JSON.parse(this.fsMap[projectFile]!)
         : undefined,
