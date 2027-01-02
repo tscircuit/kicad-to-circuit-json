@@ -632,11 +632,37 @@ export class CollectTracesStage extends ConverterStage {
       )
     }
 
+    if (shape === "hole_with_polygon_pad") {
+      const outline = (pad.pad_outline as PolygonPoint[] | undefined) ?? []
+      if (outline.length < 3) return false
+      const worldContour = outline.map((pt) => ({
+        x: (pad.x ?? 0) + pt.x,
+        y: (pad.y ?? 0) + pt.y,
+      }))
+      return isPointInsidePolygonContours(
+        point,
+        [worldContour],
+        this.PORT_MATCH_TOLERANCE,
+      )
+    }
+
     if (shape === "pill" || shape === "rotated_pill") {
       const width = pad.width ?? pad.outer_width
       const height = pad.height ?? pad.outer_height
-      const rotation = shape === "rotated_pill" ? pad.ccw_rotation : 0
+      const rotation = pad.ccw_rotation ?? 0
       return this.isPointInsidePill(point, pad, width, height, rotation)
+    }
+
+    if (shape === "oval") {
+      const width = pad.outer_width ?? pad.width
+      const height = pad.outer_height ?? pad.height
+      return this.isPointInsideOval(
+        point,
+        pad,
+        width,
+        height,
+        pad.ccw_rotation ?? 0,
+      )
     }
 
     if (shape === "rect" || shape === "rotated_rect") {
@@ -727,6 +753,23 @@ export class CollectTracesStage extends ConverterStage {
 
     const capY = local.y < 0 ? -centerHalfHeight : centerHalfHeight
     return local.x ** 2 + (local.y - capY) ** 2 <= (radius + tolerance) ** 2
+  }
+
+  private isPointInsideOval(
+    point: { x: number; y: number },
+    pad: any,
+    width: number | undefined,
+    height: number | undefined,
+    ccwRotationDegrees: number | undefined,
+  ) {
+    if (width === undefined || height === undefined) return false
+
+    const rx = width / 2 + this.PORT_MATCH_TOLERANCE
+    const ry = height / 2 + this.PORT_MATCH_TOLERANCE
+    if (rx <= 0 || ry <= 0) return false
+
+    const local = this.getLocalPadPoint(point, pad, ccwRotationDegrees)
+    return (local.x / rx) ** 2 + (local.y / ry) ** 2 <= 1
   }
 
   private getPadPolygonContours(pad: any): PolygonPoint[][] {
